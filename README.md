@@ -25,7 +25,7 @@
 - **App 内解锁 Bootloader**：右上角「更多选项 → 解锁BL」，先自动校验临时 root 与 Bootloader 状态；通过后依次经过 **5 个强制阅读 2 秒的风险弹窗**（确认按钮倒计时结束才变红可点、取消按钮为绿色），确认后自动写入 `devinfo`、校验回读、清除数据并重启。
 - **状态实时展示**：顶部显示 Shizuku 连接状态（未连接时提供「连接」按钮）；下方铺满剩余空间显示 root 状态面板，无 root 时展示风险提示与「一键执行」按钮。
 - **安全兜底**：写入 `devinfo` 前先备份并做完整校验；若出现「设备已损坏 / 系统损坏」提示，可按弹窗指引手动选择「清除全部数据」恢复开机。
-- **透明图标与简洁中文界面**：自定义去水印透明图标，适配 iQOO 11 Pro 屏幕分辨率。
+- **透明图标与简洁中文界面**：图标素材由 AI 生成、经去水印处理为透明背景，适配 iQOO 11 Pro 屏幕分辨率。
 
 ---
 
@@ -203,7 +203,7 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
 - [Shizuku](https://github.com/RikkaApps/Shizuku) — 提供免 root 的 shell 域执行通道。
 - [Type010/cve-2025-21479-iqoo11pro](https://github.com/Type010/cve-2025-21479-iqoo11pro)（作者：酷安 @XiaoYYH）— iQOO 11 Pro GPU exploit。
 - 社区 devinfo 解锁研究：`Qingizi7/iQOO_Neo8_bl-unlock`、`nyako-cake/x90pro-plus-root-guide` 等公开资料。
-- 图标素材来源于项目收录图片，经去水印处理为透明背景。
+- 图标素材由 **AI 生成**，经去水印处理为透明背景。
 
 > 第三方二进制（`libexploit.so`）版权归其上游作者所有，权利与许可以其上游仓库为准；如需可自行从上游获取并按 [docs/BUILD.md](docs/BUILD.md) 替换。
 
