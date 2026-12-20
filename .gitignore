@@ -1,0 +1,27 @@
+# Build outputs
+build/
+app/build/
+out/
+dexout/
+*.class
+*.dex
+*.apk
+!prebuilt/*.apk
+
+# Signing / secrets (NEVER commit)
+*.keystore
+*.jks
+*.p12
+*.pfx
+keystore.properties
+signing.properties
+.env
+*.log
+
+# IDE / OS
+.idea/
+.gradle/
+local.properties
+*.iml
+.DS_Store
+Thumbs.db
