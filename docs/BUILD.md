@@ -73,6 +73,6 @@ adb shell cmd package resolve-activity --brief com.uar.rootapp
 
 ## 签名与安全说明
 
-- 仓库**不包含**任何签名证书/keystore/密码；预编译 APK 由作者自用密钥签名，仅供直接安装体验。
+- 仓库**不包含**任何签名证书/keystore/密码；预编译 APK 由仓库持有者的自用密钥签名，仅供直接安装体验。
 - 若需长期分发，请创建并妥善保管自己的 keystore；`libexploit.so` 为第三方二进制，分发前请遵守其上游许可。
 - 发布前请确认你没有把设备序列号、局域网 IP、账号密码、个人路径等信息写入脚本或配置。

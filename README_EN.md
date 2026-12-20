@@ -15,7 +15,7 @@
 > - OS: **OriginOS 5 (Android 15)**, build **PD2254D_A_15.2.12.2.W10**
 > - Kernel: **5.15.178-g3dc7c01077b8-dirty**
 >
-> **Other models and OS versions are UNTESTED and very likely to be bricked. Unlocking the Bootloader wipes ALL data permanently — back up first! You use this tool entirely at your own risk.**
+> **Other models and OS versions are UNTESTED and very likely to be bricked. Unlocking the Bootloader wipes ALL data permanently — back up first! This project is an unverified technical experiment; assess the risks yourself before use.**
 
 ---
 
@@ -153,7 +153,7 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
 
 - Prebuilt APK: `prebuilt/iQOO11Pro-root-unlock-v4.7.apk` (versionName 4.7 / versionCode 11).
 - Full build instructions (Android Studio / apktool CLI): see **[docs/BUILD.md](docs/BUILD.md)**.
-- **The signing key is NOT in this repository.** The prebuilt APK is signed with the author's key; use your own keystore when building and never commit keystore files or passwords.
+- **The signing key is NOT in this repository.** The prebuilt APK is signed with the repository owner's own key; use your own keystore when building and never commit keystore files or passwords.
 
 ---
 
@@ -182,6 +182,20 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
 
 ---
 
+## 🔄 For Same-Model Users on a Different OS Version
+
+This repository's exploit, offsets and Magisk module are **only adapted to one specific combination**: iQOO 11 Pro (V2254A / PD2254D), OriginOS 5 (Android 15), build `PD2254D_A_15.2.12.2.W10`, kernel `5.15.178-g3dc7c01077b8-dirty`. **A different OS build or kernel will generally not work as-is — do not flash blindly.**
+
+If you are on the **same model but a different OS build or kernel**, you may try the following:
+
+1. **Ask an AI Agent to attempt adaptation**: provide this repository (source, scripts and docs, or its URL) together with the **complete firmware package currently used on your own device** to any AI Agent, state your model, current build number and kernel version, and ask it to analyze the differences and attempt an adaptation (e.g. re-locating the kernel symbols/offsets needed by the exploit, checking the `devinfo` layout, adjusting the Magisk module's version-property prefix, etc.). Whether an AI can adapt it successfully depends on how large the version gap is and must be verified by you; **no guarantee is provided**.
+2. **Easiest way to obtain a complete firmware package**: use **vivo's official downgrade tool** (vivo's official firmware download/downgrade channel) to get the complete firmware matching your device, then extract `payload.bin` and partition images from it (the patches and offset analysis in this project are based on a complete firmware package).
+   - ⚠️ **Limitation**: vivo's official downgrade tool usually only offers **older / downgradeable firmware versions** and **often cannot provide the latest build**. If your device is already on the newest build and no matching package is available officially, you may need another source or to extract partitions from the device itself.
+
+> Again: this repository documents one specific version combination. Cross-version adaptation is a new exploration with real bricking risk. Back up everything and assess the risks yourself before any attempt.
+
+---
+
 ## 🙏 Credits
 
 - [topjohnwu/Magisk](https://github.com/topjohnwu/Magisk) — the root environment required by this repo's Magisk module (`vivo_ota_max_version`); modules must be used after unlocking the Bootloader.
@@ -189,9 +203,9 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
 - [Shizuku](https://github.com/RikkaApps/Shizuku) — rootless shell-domain execution.
 - [Type010/cve-2025-21479-iqoo11pro](https://github.com/Type010/cve-2025-21479-iqoo11pro) (author: Coolapk @XiaoYYH) — iQOO 11 Pro GPU exploit.
 - Community devinfo research: `Qingizi7/iQOO_Neo8_bl-unlock`, `nyako-cake/x90pro-plus-root-guide`, and other public write-ups.
-- App icon provided by the project author, watermark removed, transparent background preserved.
+- App icon sourced from an included image, watermark removed, transparent background preserved.
 
-> Third-party binaries (`libexploit.so`) remain the property of their original authors; replace them from the upstream repository if needed and follow [docs/BUILD.md](docs/BUILD.md).
+> Third-party binaries (`libexploit.so`) remain the property of their upstream authors and are governed by their upstream licenses; replace them from the upstream repository if needed and follow [docs/BUILD.md](docs/BUILD.md).
 
 ---
 
@@ -205,4 +219,4 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
 
 ## 📄 License
 
-Source code is released under the [MIT License](LICENSE); third-party components and binaries keep their original licenses. By using this project you confirm that you have read and accepted all risk notices and disclaimers in this README and in the app. **Use entirely at your own risk.**
+Source code is released under the [MIT License](LICENSE); third-party components and binaries keep their respective upstream licenses. This repository is a technical record and tool archive only, and provides no warranty as to correctness, safety, or suitability of any content. Whether and how to use it is left to the user's own judgment.

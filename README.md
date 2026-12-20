@@ -15,7 +15,7 @@
 > - 系统：**OriginOS 5（Android 15）**，版本号 **PD2254D_A_15.2.12.2.W10**
 > - 内核：**5.15.178-g3dc7c01077b8-dirty**
 >
-> **其他机型、其他系统版本未经验证，强行使用大概率变砖 / 无法开机。解锁 Bootloader 会清空手机上的所有数据且不可恢复，请务必先备份！因使用本工具造成的一切后果由使用者自行承担。**
+> **其他机型、其他系统版本未经验证，强行使用大概率变砖 / 无法开机。解锁 Bootloader 会清空手机上的所有数据且不可恢复，请务必先备份！本项目为未经验证的技术尝试记录，是否使用请自行评估风险。**
 
 ---
 
@@ -152,7 +152,7 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
 
 - 预编译 APK：`prebuilt/iQOO11Pro-root-unlock-v4.7.apk`（versionName 4.7 / versionCode 11）。
 - 完整构建方法（Android Studio / apktool 命令行）见 **[docs/BUILD.md](docs/BUILD.md)**。
-- **签名密钥不在仓库中**；预编译包使用作者自用密钥签名，自行构建请使用你自己的 keystore，勿将 keystore/密码提交到仓库。
+- **签名密钥不在仓库中**；预编译包使用仓库持有者的自用密钥签名，自行构建请使用你自己的 keystore，勿将 keystore/密码提交到仓库。
 
 ---
 
@@ -182,6 +182,20 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
 
 ---
 
+## 🔄 同机型、不同系统版本的用户请参考
+
+本仓库的漏洞利用、偏移与Magisk模块**仅适配指定组合**：iQOO 11 Pro（V2254A / PD2254D）、OriginOS 5（Android 15）、系统版本 `PD2254D_A_15.2.12.2.W10`、内核 `5.15.178-g3dc7c01077b8-dirty`。**换成其他系统版本或内核一般不会直接可用，请勿照搬直接刷写。**
+
+如果你是**同一机型、但系统版本号或内核不同**的用户，可以尝试以下适配思路：
+
+1. **借助 AI Agent 尝试适配**：将本仓库（源码、脚本、说明一并打包或给出仓库地址）连同**你自己设备上正在使用的完整系统固件包**一起提供给任意 AI Agent，说明你的机型、当前系统版本号与内核版本，请它分析差异并尝试适配（例如重新定位漏洞利用所需的内核符号/偏移、核对 `devinfo` 布局、调整 Magisk 模块的版本属性前缀等）。AI 能否适配成功取决于版本差异大小，结果需要你自己验证，**本仓库不对适配结果提供保证**。
+2. **获取完整固件包的最简单方法**：通过 **vivo 官方降级工具**（vivo 官方提供的固件下载/降级渠道）获取与你设备对应的完整固件包，从中提取 `payload.bin` 及各分区镜像（本项目的补丁与偏移分析正是基于完整固件包完成的）。
+   - ⚠️ **注意局限**：vivo 官方降级工具通常只提供**历史/可降级的固件版本**，**往往无法获取最新版本的固件包**。如果你的设备已是最新版且官方渠道没有对应包，可能需要另找渠道或自行从设备提取分区。
+
+> 再次强调：本仓库记录的是特定版本组合下的实践，跨版本适配属于新的探索，过程有变砖风险。任何适配操作前请先完整备份，并自行评估风险。
+
+---
+
 ## 🙏 致谢
 
 - [topjohnwu/Magisk](https://github.com/topjohnwu/Magisk) — 本项目的 Magisk 模块（`vivo_ota_max_version`）所依赖的 root 环境；模块需在解锁 BL 后于 Magisk 中使用。
@@ -189,9 +203,9 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
 - [Shizuku](https://github.com/RikkaApps/Shizuku) — 提供免 root 的 shell 域执行通道。
 - [Type010/cve-2025-21479-iqoo11pro](https://github.com/Type010/cve-2025-21479-iqoo11pro)（作者：酷安 @XiaoYYH）— iQOO 11 Pro GPU exploit。
 - 社区 devinfo 解锁研究：`Qingizi7/iQOO_Neo8_bl-unlock`、`nyako-cake/x90pro-plus-root-guide` 等公开资料。
-- 图标由项目作者提供并去水印处理为透明背景。
+- 图标素材来源于项目收录图片，经去水印处理为透明背景。
 
-> 第三方二进制（`libexploit.so`）版权归原作者所有；如介意可自行从上游仓库获取并按 [docs/BUILD.md](docs/BUILD.md) 替换。
+> 第三方二进制（`libexploit.so`）版权归其上游作者所有，权利与许可以其上游仓库为准；如需可自行从上游获取并按 [docs/BUILD.md](docs/BUILD.md) 替换。
 
 ---
 
@@ -205,4 +219,4 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
 
 ## 📄 License
 
-本项目源码基于 [MIT License](LICENSE) 开源；第三方组件与二进制遵循各自原始许可。使用即表示你已阅读并同意 README 与 App 内全部风险提示及免责声明，**一切后果由使用者自行承担**。
+本项目源码基于 [MIT License](LICENSE) 开源；第三方组件与二进制遵循各自上游许可，本仓库不对其正确性、安全性或适用性提供任何保证。本项目仅为技术记录与工具归档，是否使用及如何使用请自行评估判断。

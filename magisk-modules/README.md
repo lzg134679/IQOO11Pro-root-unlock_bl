@@ -56,6 +56,11 @@ adb shell getprop ro.vivo.product.version
 
 ---
 
-## ⚠️ 免责声明
+## ⚠️ 使用说明与来源
 
-这两个模块均为 **Magisk 模块**，仅在 **Bootloader 已解锁 + Magisk 环境** 下使用；本仓库只对自写模块 `vivo_ota_max_version` 承担责任，第三方模块 YABP 以其上游仓库说明为准。使用即表示你已阅读并接受风险，一切后果由使用者自行承担。
+这两个模块均为 **Magisk 模块**，仅在 **Bootloader 已解锁 + Magisk 环境** 下使用。
+
+- `vivo_ota_max_version` 为本仓库收录的自写模块，按现状提供，未做任何适用性保证；
+- `YetAnotherBootloopProtector`（YABP）为第三方模块，本仓库不分发其 zip，其功能、行为与许可均以[上游仓库](https://github.com/Magisk-Modules-Alt-Repo/YetAnotherBootloopProtector)说明为准。
+
+本仓库仅为技术记录与文件归档，不对任何模块的正确性、安全性或由此产生的结果提供保证。是否使用、如何使用由使用者自行判断。
