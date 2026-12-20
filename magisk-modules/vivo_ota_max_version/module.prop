@@ -1,0 +1,6 @@
+id=vivo_ota_max_version
+name=vivo 禁用系统更新（版本号最大化）
+version=v1.0
+versionCode=1
+author=local
+description=把 vivo 系统版本号伪装为最大值(PD2254D_A_99.99.99.99.W99.V9999L999)，让系统升级认为已是最新版本，从而屏蔽更新提示。重启生效，卸载即恢复原版本号。

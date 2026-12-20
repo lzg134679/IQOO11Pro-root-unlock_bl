@@ -125,6 +125,10 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
 ├── docs/
 │   ├── BUILD.md                    # Build instructions
 │   └── images/                     # Screenshots & icon
+├── magisk-modules/                 # Magisk modules (unlocked BL + Magisk only)
+│   ├── README.md                   # Module docs (self-written module + YABP link)
+│   ├── vivo_ota_max_version_v1.0.zip  # self-written installable zip
+│   └── vivo_ota_max_version/       # self-written module source
 ├── app/
 │   ├── apktool.yml                 # apktool project config
 │   ├── icon_1024.png               # 1024×1024 transparent icon (watermark removed)
@@ -153,6 +157,21 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
 
 ---
 
+## 🧩 Magisk Modules (for unlocked BL + Magisk only)
+
+> **Important: both items below are [Magisk](https://github.com/topjohnwu/Magisk) modules, NOT regular APKs — they cannot be installed by tapping.** They require an **unlocked Bootloader** (`ro.boot.flash.locked=0` / `verifiedbootstate=orange`) and a working Magisk installation (`magiskd` running). Install the zip via **Magisk App → Modules → Install from storage**, then reboot. **Using them with a locked Bootloader will fail AVB verification and may leave the device unable to boot.**
+
+| Module | Purpose | Where to get it |
+| :--- | :--- | :--- |
+| **vivo_ota_max_version** (self-written, source + zip included) | Spoofs system version properties to the maximum value `PD2254D_A_99.99.99.99.W99.V9999L999` to suppress vivo's system-update prompt. Does not modify system partitions; uninstalling and rebooting restores the original version. | This repo: [`magisk-modules/`](magisk-modules/README.md) |
+| **YetAnotherBootloopProtector** (YABP, third-party) | Disables all modules and reboots after 3 consecutive failed boots to prevent bootloops | Upstream: [Magisk-Modules-Alt-Repo/YetAnotherBootloopProtector](https://github.com/Magisk-Modules-Alt-Repo/YetAnotherBootloopProtector) |
+
+- **vivo_ota_max_version**: built for iQOO 11 Pro (PD2254) / OriginOS 5 (Android 15, `PD2254D_A_15.2.12.2.W10`). At install time it derives the model prefix from `ro.build.display.id` and builds the maximum version, then writes 7 version properties via `system.prop` + `post-fs-data.sh` (resetprop) + `service.sh` (recheck). Verify with `adb shell getprop ro.vivo.product.version`; the system updater should report "already up to date".
+- **YABP**: its zip is not redistributed here because its installer verifies every file's `.sha256` — repackaging would break installation. Download the official zip from upstream Releases and install via Magisk App. Supports whitelists and SystemUI monitoring (off by default).
+- Full details: [`magisk-modules/README.md`](magisk-modules/README.md).
+
+---
+
 ## ⚠️ Known Limitations
 
 - Only tested on **iQOO 11 Pro (V2254A / PD2254D) + OriginOS 5 (15.2.12.2 / Android 15) + kernel 5.15.178-g3dc7c01077b8-dirty**. Other models/versions are untested and **very likely to brick**.
@@ -165,6 +184,8 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
 
 ## 🙏 Credits
 
+- [topjohnwu/Magisk](https://github.com/topjohnwu/Magisk) — the root environment required by this repo's Magisk module (`vivo_ota_max_version`); modules must be used after unlocking the Bootloader.
+- [Magisk-Modules-Alt-Repo/YetAnotherBootloopProtector](https://github.com/Magisk-Modules-Alt-Repo/YetAnotherBootloopProtector) — recommended anti-bootloop Magisk module (link only; get the zip from upstream Releases).
 - [Shizuku](https://github.com/RikkaApps/Shizuku) — rootless shell-domain execution.
 - [Type010/cve-2025-21479-iqoo11pro](https://github.com/Type010/cve-2025-21479-iqoo11pro) (author: Coolapk @XiaoYYH) — iQOO 11 Pro GPU exploit.
 - Community devinfo research: `Qingizi7/iQOO_Neo8_bl-unlock`, `nyako-cake/x90pro-plus-root-guide`, and other public write-ups.

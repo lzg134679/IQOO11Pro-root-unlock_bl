@@ -124,6 +124,10 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
 ├── docs/
 │   ├── BUILD.md                    # 构建说明
 │   └── images/                     # 截图与图标
+├── magisk-modules/                 # Magisk 模块（解锁 BL + Magisk 后使用）
+│   ├── README.md                   # 模块说明（自写模块 + YABP 链接）
+│   ├── vivo_ota_max_version_v1.0.zip  # 自写模块可安装 zip
+│   └── vivo_ota_max_version/       # 自写模块源码
 ├── app/
 │   ├── apktool.yml                 # apktool 工程配置
 │   ├── icon_1024.png               # 1024×1024 透明图标（已去水印）
@@ -152,6 +156,22 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
 
 ---
 
+## 🧩 Magisk 模块（解锁 BL 后使用）
+
+> **重要：本节两个都是 [Magisk](https://github.com/topjohnwu/Magisk) 模块，不是普通 APK，不能直接点击安装。**
+> 必须先用本项目完成 **Bootloader 解锁**、设备安装 Magisk（`magiskd` 正常运行）后，在 **Magisk App → 模块 → 从本地安装** 刷入 zip 并重启。**BL 锁定状态下使用会触发 AVB 校验失败导致无法开机。**
+
+| 模块 | 用途 | 获取方式 |
+| :--- | :--- | :--- |
+| **vivo_ota_max_version**（自写，含源码 + zip） | 把系统版本号伪装为最大值 `PD2254D_A_99.99.99.99.W99.V9999L999`，屏蔽 vivo 系统更新提示；不改系统分区，卸载并重启即恢复原版本号 | 本仓库 [`magisk-modules/`](magisk-modules/README.md) |
+| **YetAnotherBootloopProtector**（YABP，第三方） | 连续 3 次启动失败自动禁用所有模块并重启，防止 bootloop | 上游 [Magisk-Modules-Alt-Repo/YetAnotherBootloopProtector](https://github.com/Magisk-Modules-Alt-Repo/YetAnotherBootloopProtector) |
+
+- **vivo_ota_max_version**：适配 iQOO 11 Pro（PD2254）/ OriginOS 5（Android 15，`PD2254D_A_15.2.12.2.W10`）。安装时从 `ro.build.display.id` 提取型号前缀并拼出最大值，通过 `system.prop` + `post-fs-data.sh`（resetprop）+ `service.sh`（复查）三重写入 7 个版本属性。验证：`adb shell getprop ro.vivo.product.version` 应返回伪装值；「系统升级」显示「系统已经是最新版本」。
+- **YABP**：本仓库不重复分发其 zip（其安装脚本会逐文件校验 `.sha256`，二次打包会安装失败），请直接到上游 Releases 下载官方原版，通过 Magisk App 安装。支持白名单与 SystemUI 监控（默认关闭）。
+- 完整说明见 [`magisk-modules/README.md`](magisk-modules/README.md)。
+
+---
+
 ## ⚠️ 已知限制
 
 - 仅 **iQOO 11 Pro（V2254A / PD2254D）+ OriginOS 5（15.2.12.2 / Android 15）+ 内核 5.15.178-g3dc7c01077b8-dirty** 实测通过；其他机型/版本未验证，**大概率变砖**。
@@ -164,6 +184,8 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
 
 ## 🙏 致谢
 
+- [topjohnwu/Magisk](https://github.com/topjohnwu/Magisk) — 本项目的 Magisk 模块（`vivo_ota_max_version`）所依赖的 root 环境；模块需在解锁 BL 后于 Magisk 中使用。
+- [Magisk-Modules-Alt-Repo/YetAnotherBootloopProtector](https://github.com/Magisk-Modules-Alt-Repo/YetAnotherBootloopProtector) — 推荐的防 bootloop 保底 Magisk 模块（本仓库仅提供链接，zip 请到上游 Releases 获取）。
 - [Shizuku](https://github.com/RikkaApps/Shizuku) — 提供免 root 的 shell 域执行通道。
 - [Type010/cve-2025-21479-iqoo11pro](https://github.com/Type010/cve-2025-21479-iqoo11pro)（作者：酷安 @XiaoYYH）— iQOO 11 Pro GPU exploit。
 - 社区 devinfo 解锁研究：`Qingizi7/iQOO_Neo8_bl-unlock`、`nyako-cake/x90pro-plus-root-guide` 等公开资料。
