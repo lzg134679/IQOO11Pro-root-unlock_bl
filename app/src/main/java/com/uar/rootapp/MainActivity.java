@@ -40,7 +40,7 @@ import rikka.shizuku.ShizukuRemoteProcess;
  *  下方: 铺满剩余空间的 root 状态面板
  *      - 无 root: 「一键执行」按钮 (手动触发, 永不自动执行)
  *      - 已有 root: 绿色「已有 root 权限」状态
- *  解锁BL: 5 个连续风险/免责弹窗 (每个强制阅读 2 秒倒计时, 确认红/取消绿) -> 执行解锁
+ *  解锁BL: 4 个连续风险/免责弹窗 (每个强制阅读 2 秒倒计时, 确认红/取消绿) -> 执行解锁
  */
 public class MainActivity extends Activity {
 
@@ -61,7 +61,24 @@ public class MainActivity extends Activity {
     private static final String PREF = "uar_state";
     private static final String SHIZUKU_PKG = "moe.shizuku.privileged.api";
     private static final int MENU_UNLOCK_BL = 1001;
-    private static final String ROOT_HINT_TEXT = "⚠ 提示：获取过程中手机可能会重启，重启即说明本次获取临时 root 失败（并非成功），请重新打开应用后再试。\n该漏洞利用成功率较低（约 10%）；正常成功获取临时 root 不会导致重启。";
+    private static final String ROOT_HINT_TEXT = "⚠ 提示：获取过程中手机可能会重启，重启即说明本次获取临时 root 失败（并非成功），请重新打开应用后再试。\n正常成功获取临时 root 不会导致重启。";
+    private static final String ROOT_HINT_GPU = "⚠ 提示：获取过程中手机可能会重启，重启即说明本次获取临时 root 失败（并非成功），请重新打开应用后再试。\n该方案为 GPU 提权，脚本会自动重试；正常成功获取临时 root 不会导致重启。";
+    private static final String ROOT_HINT_GHOST = "⚠ 提示：获取过程中手机可能会重启，重启即说明本次获取临时 root 失败（并非成功），请重新打开应用后再试。\n该方案为 GhostLock 内核提权，脚本会自动重试；正常成功获取临时 root 不会导致重启。";
+
+    private static final String METHOD_GPU = "gpu";
+    private static final String METHOD_GHOST = "ghost";
+    private static final int C_BLUE_BG = 0xFFEAF2FF;
+
+    private static final String GHOST_TITLE = "GhostLock 内核提权";
+    private static final String GHOST_DETAIL =
+            "利用漏洞：CVE-2026-43499（Linux 内核提权）\n"
+            + "综合成功率：70%\n"
+            + "综合平均时间：约 25.8 秒";
+    private static final String GPU_TITLE = "GPU 图形提权";
+    private static final String GPU_DETAIL =
+            "利用漏洞：CVE-2025-21479（Qualcomm GPU 提权）\n"
+            + "综合成功率：50%\n"
+            + "综合平均时间：约 59.4 秒";
 
     private static final String[] RISK_TITLES = {
             "⚠ 风险提示 1/5 · 指定机型",
@@ -101,6 +118,15 @@ public class MainActivity extends Activity {
     private ProgressBar progress;
     private TextView tvRunStatus;
     private TextView tvRootHint;
+    private TextView tvMethodHeader;
+    private LinearLayout methodSelector;
+    private LinearLayout cardGhost;
+    private LinearLayout cardGpu;
+    private TextView tvGhostTitle;
+    private TextView tvGhostDetail;
+    private TextView tvGpuTitle;
+    private TextView tvGpuDetail;
+    private String selectedMethod = METHOD_GHOST;
 
     private Dialog unlockProgressDialog;
     private TextView unlockProgressText;
@@ -220,6 +246,13 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         buildUi();
+        try {
+            String m = prefs().getString("root_method", METHOD_GHOST);
+            if (METHOD_GPU.equals(m) || METHOD_GHOST.equals(m)) {
+                selectedMethod = m;
+            }
+        } catch (Throwable t) {
+        }
         loadRootCache();
         refreshShizukuState();
         render();
@@ -353,6 +386,34 @@ public class MainActivity extends Activity {
         slp.setMargins(0, dp(8), 0, 0);
         rootPanel.addView(tvRootSub, slp);
 
+        /* ---------------- 临时 root 方案选择框（仅无 root 时显示） ---------------- */
+        tvMethodHeader = new TextView(this);
+        tvMethodHeader.setText("临时root方案（点击切换）");
+        tvMethodHeader.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        tvMethodHeader.setTextColor(C_SUB);
+        tvMethodHeader.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams mhlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        mhlp.setMargins(0, dp(16), 0, 0);
+        rootPanel.addView(tvMethodHeader, mhlp);
+
+        methodSelector = new LinearLayout(this);
+        methodSelector.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams mslp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        mslp.setMargins(0, dp(8), 0, 0);
+        rootPanel.addView(methodSelector, mslp);
+
+        cardGhost = buildMethodCard(true);
+        methodSelector.addView(cardGhost, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        cardGpu = buildMethodCard(false);
+        LinearLayout.LayoutParams cplp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cplp.setMargins(0, dp(8), 0, 0);
+        methodSelector.addView(cardGpu, cplp);
+
         btnExecute = new Button(this);
         btnExecute.setText("一键执行");
         btnExecute.setAllCaps(false);
@@ -366,7 +427,7 @@ public class MainActivity extends Activity {
         btnExecute.setMinimumHeight(0);
         LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(56));
-        elp.setMargins(0, dp(26), 0, 0);
+        elp.setMargins(0, dp(18), 0, 0);
         rootPanel.addView(btnExecute, elp);
         btnExecute.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -400,6 +461,68 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         hlp.setMargins(0, dp(14), 0, 0);
         rootPanel.addView(tvRootHint, hlp);
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* 方案选择卡片                                                         */
+    /* ------------------------------------------------------------------ */
+
+    private LinearLayout buildMethodCard(final boolean ghost) {
+        final String key = ghost ? METHOD_GHOST : METHOD_GPU;
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(14), dp(10), dp(14), dp(10));
+        card.setBackground(roundRect(C_CARD, 14, 1, C_STROKE));
+
+        TextView title = new TextView(this);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setTextColor(C_TITLE);
+        title.setText(ghost ? GHOST_TITLE : GPU_TITLE);
+        card.addView(title);
+
+        TextView detail = new TextView(this);
+        detail.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        detail.setTextColor(C_SUB);
+        detail.setLineSpacing(dp(1), 1.08f);
+        detail.setText(ghost ? GHOST_DETAIL : GPU_DETAIL);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        dlp.setMargins(0, dp(4), 0, 0);
+        card.addView(detail, dlp);
+
+        if (ghost) {
+            tvGhostTitle = title;
+            tvGhostDetail = detail;
+        } else {
+            tvGpuTitle = title;
+            tvGpuDetail = detail;
+        }
+        card.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (executing || unlockRunning) {
+                    return;
+                }
+                if (!key.equals(selectedMethod)) {
+                    selectedMethod = key;
+                    prefs().edit().putString("root_method", selectedMethod).apply();
+                    render();
+                }
+            }
+        });
+        return card;
+    }
+
+    private void styleMethodCard(LinearLayout card, TextView title, boolean selected) {
+        if (card == null) {
+            return;
+        }
+        card.setBackground(roundRect(selected ? C_BLUE_BG : C_CARD, 14, selected ? 2 : 1,
+                selected ? C_BLUE : C_STROKE));
+        if (title != null) {
+            title.setTextColor(selected ? C_BLUE : C_TITLE);
+        }
     }
 
     /* ------------------------------------------------------------------ */
@@ -559,13 +682,14 @@ public class MainActivity extends Activity {
             render();
             return;
         }
+        final String method = selectedMethod;
         executing = true;
         runMessage = "准备中…";
         render();
         new Thread(new Runnable() {
             @Override
             public void run() {
-                doExecute();
+                doExecute(method);
             }
         }).start();
     }
@@ -591,8 +715,9 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void doExecute() {
+    private void doExecute(final String method) {
         try {
+            final boolean ghost = METHOD_GHOST.equals(method);
             boolean granted = false;
             try {
                 granted = Shizuku.checkSelfPermission() == 0;
@@ -627,11 +752,13 @@ public class MainActivity extends Activity {
                 return;
             }
 
-            setRunMessage("正在 shell 域执行 GPU 临时 root（自动重试中，请保持屏幕点亮）…");
+            setRunMessage(ghost
+                    ? "正在 shell 域执行 GhostLock 内核临时 root（脚本内自动重试，请保持屏幕点亮）…"
+                    : "正在 shell 域执行 GPU 临时 root（自动重试中，请保持屏幕点亮）…");
             String libdir = getApplicationInfo().nativeLibraryDir;
             String script = libdir + "/libroot_script.so";
             ShizukuRemoteProcess p = newProcess(new String[]{
-                    "/system/bin/sh", script, libdir, "/data/local/tmp", "200"});
+                    "/system/bin/sh", script, libdir, "/data/local/tmp", "200", ghost ? METHOD_GHOST : METHOD_GPU});
             final int code = p.waitFor();
             Thread.sleep(300);
             final RootResult rr = queryRootShell();
@@ -1245,6 +1372,7 @@ public class MainActivity extends Activity {
     /* ------------------------------------------------------------------ */
 
     private void render() {
+        boolean ghostSelected = METHOD_GHOST.equals(selectedMethod);
         if (rootActive) {
             rootPanel.setBackground(roundRect(C_GREEN_BG, 20, 1, C_GREEN_STROKE));
             tvRootTitle.setText("✓ 已有 root 权限");
@@ -1256,6 +1384,8 @@ public class MainActivity extends Activity {
             sb.append("临时 root 已生效，重启后失效");
             tvRootSub.setText(sb.toString());
             tvRootSub.setTextColor(C_GREEN_DARK);
+            tvMethodHeader.setVisibility(View.GONE);
+            methodSelector.setVisibility(View.GONE);
             btnExecute.setVisibility(View.GONE);
             progress.setVisibility(View.GONE);
             tvRunStatus.setVisibility(View.GONE);
@@ -1265,10 +1395,26 @@ public class MainActivity extends Activity {
             rootPanel.setBackground(roundRect(C_CARD, 20, 1, C_STROKE));
             tvRootTitle.setText("当前无 root 权限");
             tvRootTitle.setTextColor(C_TITLE);
-            tvRootSub.setText("点击下方按钮，一键通过 Shizuku 在 shell 域执行 GPU 临时 root");
+            tvRootSub.setText("选择下方临时 root 方案，再点击按钮一键获取");
             tvRootSub.setTextColor(C_SUB);
+
+            boolean locked = executing || unlockRunning;
+            tvMethodHeader.setVisibility(View.VISIBLE);
+            methodSelector.setVisibility(View.VISIBLE);
+            methodSelector.setAlpha(locked ? 0.55f : 1f);
+            cardGhost.setEnabled(!locked);
+            cardGpu.setEnabled(!locked);
+            styleMethodCard(cardGhost, tvGhostTitle, ghostSelected);
+            styleMethodCard(cardGpu, tvGpuTitle, !ghostSelected);
+            if (tvGhostTitle != null) {
+                tvGhostTitle.setText(ghostSelected ? "✓ " + GHOST_TITLE : GHOST_TITLE);
+            }
+            if (tvGpuTitle != null) {
+                tvGpuTitle.setText(ghostSelected ? GPU_TITLE : "✓ " + GPU_TITLE);
+            }
+
             btnExecute.setVisibility(View.VISIBLE);
-            btnExecute.setEnabled(!executing);
+            btnExecute.setEnabled(!locked);
             btnExecute.setAlpha(executing ? 0.55f : 1f);
             btnExecute.setText(executing ? "正在执行…" : "一键执行");
             progress.setVisibility(executing ? View.VISIBLE : View.GONE);
@@ -1279,6 +1425,7 @@ public class MainActivity extends Activity {
                 tvRunStatus.setVisibility(View.GONE);
                 tvRunStatus.setText("");
             }
+            tvRootHint.setText(ghostSelected ? ROOT_HINT_GHOST : ROOT_HINT_GPU);
             tvRootHint.setVisibility(View.VISIBLE);
         }
     }

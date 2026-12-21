@@ -1,6 +1,6 @@
 # 构建说明 / Build Guide
 
-> 本仓库源码对应预编译版本 `prebuilt/iQOO11Pro-root-unlock-v4.7.apk`（versionName 4.7 / versionCode 11）。
+> 本仓库源码对应预编译版本 `prebuilt/iQOO11Pro-root-unlock-v4.9.apk`（versionName 4.9 / versionCode 13）。
 > 欢迎使用下面任一方式重新构建；**请使用你自己的签名密钥，且不要把 keystore 或密码提交到仓库**。
 
 ## 方式一：Android Studio / Gradle（推荐）
@@ -14,8 +14,10 @@
    - `app/src/main/AndroidManifest.xml`（权限 `moe.shizuku.manager.permission.API_V23`、`ShizukuProvider`、`android:label="临时root-iQOO11Pro"`、图标等）
    - `app/src/main/res/mipmap-*/ic_launcher.png`
 3. 合入运行库文件（放在 `app/src/main/jniLibs/arm64-v8a/`，**文件名必须保持 `lib*.so`**）：
-   - `libexploit.so` = `app/libs/arm64-v8a/libexploit.so`（GPU exploit，第三方）
+   - `libexploit.so` = `app/libs/arm64-v8a/libexploit.so`（GPU exploit，第三方，CVE-2025-21479）
    - `librootme.so` = `app/libs/arm64-v8a/librootme.so`
+   - `libghostlock.so` = `app/libs/arm64-v8a/libghostlock.so`（GhostLock CLI，第三方，CVE-2026-43499）
+   - `libghostprofile.so` = `app/libs/arm64-v8a/libghostprofile.so`（本机内核 profile，直接复制并改名）
    - `libroot_script.so` = `app/src/main/assets/root_script.sh`（纯文本脚本，直接改名放入）
    - `libunlock_script.so` = `app/src/main/assets/unlock_script.sh`
    - `libunlock_stage.so` = `app/src/main/assets/unlock_stage.sh`
@@ -46,7 +48,7 @@ java -jar apktool.jar d tiny.apk -o tiny_dec -f
 #    - smali/com/uar/rootapp/        <- tiny_dec/smali/com/uar/rootapp/
 #    - smali/rikka/..., smali/moe/... <- Shizuku API 13.1.5 (api/provider/aidl/shared) 反编的 smali
 #    - res/mipmap-*/ic_launcher.png   <- 本仓库 app/src/main/res/
-#    - lib/arm64-v8a/ 下放置 libexploit.so、librootme.so，以及改名后的
+#    - lib/arm64-v8a/ 下放置 libexploit.so、librootme.so、libghostlock.so、libghostprofile.so，以及改名后的
 #      libroot_script.so、libunlock_script.so、libunlock_stage.so
 #
 #    注意：Windows 下 apktool 调 aapt2 不支持含中文的工程绝对路径，
@@ -55,18 +57,18 @@ java -jar apktool.jar d tiny.apk -o tiny_dec -f
 # 4) 打包并签名（请替换成你自己的 keystore / alias）
 java -jar apktool.jar b app_project -o unsigned.apk
 apksigner sign --ks my-release-key.jks --ks-key-alias mykey \
-      --out iQOO11Pro-root-unlock-v4.7.apk unsigned.apk
+      --out iQOO11Pro-root-unlock-v4.9.apk unsigned.apk
 # 或（本项目预编译包使用的旧式 v1 签名）：
 # jarsigner -keystore my.keystore -sigalg SHA256withRSA -digestalg SHA-256 \
 #           -signedjar signed.apk unsigned.apk mykey
 ```
 
-> 说明：`apktool.yml` 中 `versionInfo` 对应 `versionCode: '11'` / `versionName: '4.7'`；`AndroidManifest.xml` 中的 `versionCode/versionName` 需保持一致。
+> 说明：`apktool.yml` 中 `versionInfo` 对应 `versionCode: '13'` / `versionName: '4.9'`；`AndroidManifest.xml` 中的 `versionCode/versionName` 需保持一致。
 
 ## 验证安装包
 
 ```bash
-adb install -r prebuilt/iQOO11Pro-root-unlock-v4.7.apk
+adb install -r prebuilt/iQOO11Pro-root-unlock-v4.9.apk
 adb shell dumpsys package com.uar.rootapp | grep -E "versionName|versionCode"
 adb shell cmd package resolve-activity --brief com.uar.rootapp
 ```
@@ -74,5 +76,5 @@ adb shell cmd package resolve-activity --brief com.uar.rootapp
 ## 签名与安全说明
 
 - 仓库**不包含**任何签名证书/keystore/密码；预编译 APK 由仓库持有者的自用密钥签名，仅供直接安装体验。
-- 若需长期分发，请创建并妥善保管自己的 keystore；`libexploit.so` 为第三方二进制，分发前请遵守其上游许可。
+- 若需长期分发，请创建并妥善保管自己的 keystore；`libexploit.so`、`libghostlock.so` 为第三方二进制，分发前请遵守其上游许可。
 - 发布前请确认你没有把设备序列号、局域网 IP、账号密码、个人路径等信息写入脚本或配置。

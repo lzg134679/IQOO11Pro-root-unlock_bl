@@ -3,14 +3,14 @@
 # Temporary Root for iQOO 11 Pro (`临时root-iQOO11Pro`)
 
 > **Temporary Root & Bootloader Unlock tool for iQOO 11 Pro (V2254A / PD2254D)**  
-> A Shizuku-based Android app (no PC required): tap once to obtain temporary root, then unlock the Bootloader through 5 mandatory risk dialogs.
+> A Shizuku-based Android app (no PC required) with two switchable temporary-root methods — **GhostLock kernel privilege escalation (CVE-2026-43499)** and **GPU graphics privilege escalation (CVE-2025-21479)**: obtain temporary root with one tap, then unlock the Bootloader through 5 mandatory risk dialogs.
 
 <p align="center">
   <img src="docs/images/icon_1024.png" width="150" alt="App Icon">
 </p>
 
 > **⚠️ HIGH-RISK OPERATION — READ EVERYTHING FIRST**  
-> This tool uses a GPU kernel exploit, modifies the `devinfo` partition, and wipes all user data. **It has only been tested on:**
+> This tool uses kernel and GPU exploits, modifies the `devinfo` partition, and wipes all user data. **It has only been tested on:**
 > - Device: **iQOO 11 Pro (V2254A / PD2254D)**
 > - OS: **OriginOS 5 (Android 15)**, build **PD2254D_A_15.2.12.2.W10**
 > - Kernel: **5.15.178-g3dc7c01077b8-dirty**
@@ -21,9 +21,12 @@
 
 ## ✨ Features
 
-- **One-tap temporary root**: no PC needed. Runs the GPU exploit inside Shizuku's `shell` domain (UID 2000, `Seccomp_filters=0`) to bypass the `untrusted_app` seccomp restriction; shows a green "✓ 已有 root 权限" state when it succeeds.
+- **One-tap temporary root (two switchable methods)**: no PC needed. Runs the exploit inside Shizuku's `shell` domain (UID 2000, `Seccomp_filters=0`) to bypass the `untrusted_app` seccomp restriction. Without root, the app shows selectable method cards:
+  - **GhostLock kernel escalation (default)**: CVE-2026-43499, measured overall success rate **70%**, average time **~25.8 s**;
+  - **GPU graphics escalation (original method)**: CVE-2025-21479, measured overall success rate **50%**, average time **~59.4 s**;
+  - Each card shows a large method name plus 3 detail lines (exploited CVE, overall success rate, overall average time). The script retries automatically within one tap; a phone reboot means this tap failed; on success the panel turns green "✓ 已有 root 权限".
 - **In-app Bootloader unlock**: top-right **More options → 解锁BL**. It first verifies temporary root and Bootloader state, then walks through **5 mandatory 2-second-read risk dialogs** (the confirm button counts down and only turns red/clickable at 0; cancel is green). After the final confirmation it writes `devinfo`, verifies the read-back, wipes data and reboots automatically.
-- **Live status UI**: top card shows Shizuku connection state (with a green "连接" button when disconnected); the bottom panel fills the remaining space and shows the root state. Without root it shows the risk hint and the one-tap execute button.
+- **Live status UI**: top card shows Shizuku connection state (with a green "连接" button when disconnected); the bottom panel fills the remaining space and shows the root state. Without root it shows the method selector, risk hint and the one-tap execute button.
 - **Safety fallback**: `devinfo` is backed up and fully verified before writing; if the legacy "device corrupted" prompt ever appears, follow the in-app guidance and manually choose "清除全部数据" (wipe all data).
 - **AI-generated transparent icon & clean Chinese UI**, watermark removed, adapted to the iQOO 11 Pro display.
 
@@ -31,9 +34,13 @@
 
 ## 📱 Screenshots
 
-| No-root home (with hint) | Temporary root acquired | Precheck prompt |
+| No-root home (default GhostLock method) | GPU method selected | Running (auto-retry) |
 | :---: | :---: | :---: |
-| <img src="docs/images/app_home_no_root.png" width="250"> | <img src="docs/images/app_root_success.png" width="250"> | <img src="docs/images/precheck_no_root.png" width="250"> |
+| <img src="docs/images/app_home_no_root.png" width="250"> | <img src="docs/images/app_home_gpu_selected.png" width="250"> | <img src="docs/images/app_running.png" width="250"> |
+
+| Temporary root acquired | Precheck prompt (no temporary root) |
+| :---: | :---: |
+| <img src="docs/images/app_root_success.png" width="250"> | <img src="docs/images/precheck_no_root.png" width="250"> |
 
 The 5 mandatory risk dialogs for Bootloader unlock (each requires a 2-second countdown before the red Confirm becomes clickable):
 
@@ -53,7 +60,7 @@ The 5 mandatory risk dialogs for Bootloader unlock (each requires a 2-second cou
 2. **Start the Shizuku service** (choose one):
    - **On-device (recommended, no PC)**: Settings → About phone → tap Build number 7 times to enable Developer options → Developer options → enable **Wireless debugging** → open Shizuku → **Start via wireless debugging** → pair with the 6-digit code from the Shizuku pairing notification → start the service. Grant notification permission to Shizuku.
    - **ADB**: connect via USB with USB debugging enabled and start Shizuku using the official ADB instructions.
-3. **Install this app**: install `prebuilt/iQOO11Pro-root-unlock-v4.7.apk` (or build it yourself — see [docs/BUILD.md](docs/BUILD.md)).
+3. **Install this app**: install `prebuilt/iQOO11Pro-root-unlock-v4.9.apk` (or build it yourself — see [docs/BUILD.md](docs/BUILD.md)).
 
 > Note: Shizuku may not auto-start after a reboot; start it again as above. A data wipe also removes installed apps (Shizuku and this app), so reinstall them afterwards.
 
@@ -61,16 +68,23 @@ The 5 mandatory risk dialogs for Bootloader unlock (each requires a 2-second cou
 
 ## 🚀 How to Use
 
-### Step 1 — Obtain temporary root
+### Step 1 — Choose a method and obtain temporary root
 
 1. Open **临时root-iQOO11Pro**.
 2. The top card should show **Shizuku 已连接**; if it shows "Shizuku 未连接", tap "连接", start Shizuku, then return.
-3. Tap the blue **「一键执行」** button at the bottom. On first use, grant Shizuku permission via **「始终允许」**.
-4. Keep the screen on and stay in the app; it retries automatically. **The phone may reboot during the attempt**:
+3. Choose a method under **「临时root方案（点击切换）」** (tap a card to switch; default **GhostLock 内核提权**; the choice is persisted across app restarts):
+
+| Method | Exploited CVE | Overall success rate | Overall average time | Failure behaviour |
+| :--- | :--- | :---: | :---: | :--- |
+| **GhostLock kernel escalation** (default) | CVE-2026-43499 (Linux futex PI / rtmutex race) | **70%** | **~25.8 s** | kernel panic reboot, ends in ~50–60 s |
+| **GPU graphics escalation** (original) | CVE-2025-21479 (Qualcomm KGSL GPU page-table exploit) | **50%** | **~59.4 s** | panic reboot (~9 min) or keeps retrying past 12 min |
+
+   > Measurement definition: one tap = one press of 「一键执行」; internal automatic retries all count inside that single tap; **root obtained without a reboot = success, phone reboot = failure**; overall success rate = successful taps / total taps; average time = mean duration of successful taps. The in-app cards show only the percentage and average time. These are small-sample measurements on the test device (GhostLock 10 taps, GPU 6 taps) for reference only.
+4. Tap the blue **「一键执行」** button at the bottom. On first use, grant Shizuku permission via **「始终允许」**.
+5. Keep the screen on and stay in the app while the script retries automatically. **The phone may reboot during the attempt**:
    - **A reboot means this attempt FAILED** (it is not a success). Reopen the app and try again.
-   - The GPU exploit has a low success rate (about **10%**). After a failed sweep in the same boot, reboot the phone and retry.
-   - **A normal successful run does NOT reboot the phone.**
-5. On success the panel turns green: **「✓ 已有 root 权限」**, showing `uid=0(root) ...`.
+   - Both methods may trigger a kernel panic reboot when exploitation fails; **a normal successful run does NOT reboot the phone**.
+6. On success the panel turns green: **「✓ 已有 root 权限」**, showing `uid=0(root) ...`.
 
 > Temporary root lives only in kernel memory and **is lost after every reboot** — tap 「一键执行」 again when needed.
 
@@ -100,7 +114,7 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
 
 ### Troubleshooting
 
-- **Phone reboots while obtaining temporary root**: expected on a failed exploit attempt; reopen the app and tap 「一键执行」 again.
+- **Phone reboots while obtaining temporary root**: expected on a failed exploit attempt (possible with both methods); reopen the app and tap 「一键执行」 again. GPU failures can take ~9–12 minutes, so prefer the default GhostLock method.
 - **Slow first boot after wiping data**: first boot needs to initialize storage; wait a few minutes.
 - **Re-locking**: re-locking is also risky; this app provides no re-lock button. Only attempt it with temporary root and a known-good original `devinfo` backup, then wipe data.
 
@@ -109,7 +123,10 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
 ## ⚙️ How It Works (Brief)
 
 1. **Shizuku execution domain**: Shizuku spawns processes in the `shell` domain (UID 2000, `Seccomp_filters=0`), so syscalls such as `vhangup` are not blocked by seccomp (unlike `untrusted_app`, where seccomp delivers `SIGSYS`).
-2. **Temporary root**: the GPU exploit (based on CVE-2025-21479 for Qualcomm Adreno / `msm_kgsl`) runs in the shell domain. On success it patches `__arm64_sys_vhangup` and executes a root `ROOT_CMD`, yielding a uid=0 command channel; `/data/local/tmp/uar_rootme` executes root commands until the next reboot.
+2. **Temporary root (two methods)**: both run in Shizuku's shell domain; `root_script.sh` picks one via its 4th argument `ghost|gpu`:
+   - **GhostLock kernel escalation (default)**: runs the GhostLock CLI (CVE-2026-43499, Linux kernel futex PI / rtmutex privilege escalation, using a kernel profile extracted from the device's `boot.img` / `uefi.img`). On success a root daemon provides a command channel (`/data/local/tmp/gl_cmd.sh` → `/data/local/tmp/gl_out.txt`); `/data/local/tmp/uar_rootme` is a bridge script forwarding commands to that daemon (with a `gl_root_active` boot_id heartbeat, so it expires after reboot); up to 20 automatic retries per tap;
+   - **GPU graphics escalation (original)**: runs the GPU exploit (CVE-2025-21479, Qualcomm Adreno / `msm_kgsl`). On success it patches `__arm64_sys_vhangup` and executes a root `ROOT_CMD`, yielding a uid=0 command channel; `/data/local/tmp/uar_rootme` executes root commands until the next reboot;
+   - Success markers for both: `/data/local/tmp/UAR_ROOT_OK`, `/sdcard/UAR_ROOT_OK`, `/sdcard/UAR_ROOT_ID.txt` (plus `/sdcard/UAR_ROOT_BOOTID.txt` with the current boot_id).
 3. **Bootloader unlock**: after prechecks, a root stage backs up `/dev/block/by-name/devinfo` (4 KB, magic `ANDROID-BOOT!`), confirms flags at 0x0D/0x0E are `00 00`, changes only those two bytes to `01 01`, writes and verifies byte-for-byte read-back; then invokes Android recovery to wipe data and reboots. After boot: `flash.locked=0`, `verifiedbootstate=orange`, `vbmeta.device_state=unlocked`.
 
 > Note: unlocking is implemented by modifying `devinfo` (`secure: yes` remains unchanged; Bootloader state spoofing). The device enters the orange state, which may affect some banking/payment/DRM apps.
@@ -133,8 +150,10 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
 │   ├── apktool.yml                 # apktool project config
 │   ├── icon_1024.png               # 1024×1024 transparent icon (watermark removed)
 │   ├── libs/arm64-v8a/
-│   │   ├── libexploit.so           # GPU exploit (third-party, see credits)
-│   │   └── librootme.so            # tiny root command helper
+│   │   ├── libexploit.so           # GPU exploit (CVE-2025-21479, third-party, see credits)
+│   │   ├── librootme.so            # tiny root command helper (GPU method)
+│   │   ├── libghostlock.so         # GhostLock CLI (CVE-2026-43499, third-party, see credits)
+│   │   └── libghostprofile.so      # device kernel profile (1919 bytes)
 │   └── src/main/
 │       ├── AndroidManifest.xml
 │       ├── java/com/uar/rootapp/MainActivity.java
@@ -144,14 +163,14 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
 │       │   └── unlock_stage.sh     # unlock BL root stage (write devinfo + wipe + reboot)
 │       └── res/mipmap-*/ic_launcher.png
 └── prebuilt/
-    └── iQOO11Pro-root-unlock-v4.7.apk   # prebuilt signed APK
+    └── iQOO11Pro-root-unlock-v4.9.apk   # prebuilt signed APK
 ```
 
 ---
 
 ## 🔨 Build
 
-- Prebuilt APK: `prebuilt/iQOO11Pro-root-unlock-v4.7.apk` (versionName 4.7 / versionCode 11).
+- Prebuilt APK: `prebuilt/iQOO11Pro-root-unlock-v4.9.apk` (versionName 4.9 / versionCode 13).
 - Full build instructions (Android Studio / apktool CLI): see **[docs/BUILD.md](docs/BUILD.md)**.
 - **The signing key is NOT in this repository.** The prebuilt APK is signed with the repository owner's own key; use your own keystore when building and never commit keystore files or passwords.
 
@@ -176,7 +195,7 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
 
 - Only tested on **iQOO 11 Pro (V2254A / PD2254D) + OriginOS 5 (15.2.12.2 / Android 15) + kernel 5.15.178-g3dc7c01077b8-dirty**. Other models/versions are untested and **very likely to brick**.
 - Temporary root is lost on reboot; unlocking the Bootloader **erases all data**.
-- GPU exploit success rate is about 10%; failures may cause a kernel panic reboot. **After a failed sweep, reboot the device before retrying.**
+- Measured overall success rate (auto-retries inside each tap; root without reboot = success, reboot = failure): **GhostLock 70% (10 taps), GPU 50% (6 taps)**; average time on success about **25.8 s / 59.4 s** respectively. Failures may cause a kernel panic reboot or long retries; small sample, for reference only.
 - After unlocking, the Bootloader is unlocked/orange, which may affect OTA updates and some banking/payment/DRM apps.
 - Check that the unlocked state survives system updates or factory resets before relying on it.
 
@@ -202,10 +221,11 @@ If you are on the **same model but a different OS build or kernel**, you may try
 - [Magisk-Modules-Alt-Repo/YetAnotherBootloopProtector](https://github.com/Magisk-Modules-Alt-Repo/YetAnotherBootloopProtector) — recommended anti-bootloop Magisk module (link only; get the zip from upstream Releases).
 - [Shizuku](https://github.com/RikkaApps/Shizuku) — rootless shell-domain execution.
 - [Type010/cve-2025-21479-iqoo11pro](https://github.com/Type010/cve-2025-21479-iqoo11pro) (author: Coolapk @XiaoYYH) — iQOO 11 Pro GPU exploit.
+- GhostLock / [LSPrivilege](https://github.com/LSPosed/LSPrivilege) (CVE-2026-43499, bundling kernel profile collections) and [ghostlock-app](https://github.com/fython/ghostlock-app) — Linux kernel futex PI / rtmutex escalation CLI and profile extractor; this repo's `libghostlock.so` is compiled from that source with vivo 5.15 adaptation patches (skip tagB write, verify timeout, CPU count fix, root command channel).
 - Community devinfo research: `Qingizi7/iQOO_Neo8_bl-unlock`, `nyako-cake/x90pro-plus-root-guide`, and other public write-ups.
 - App icon **generated by AI**, watermark removed, transparent background preserved.
 
-> Third-party binaries (`libexploit.so`) remain the property of their upstream authors and are governed by their upstream licenses; replace them from the upstream repository if needed and follow [docs/BUILD.md](docs/BUILD.md).
+> Third-party binaries (`libexploit.so`, `libghostlock.so`) remain the property of their respective upstream authors and are governed by their upstream licenses; fetch them from upstream if needed and follow [docs/BUILD.md](docs/BUILD.md).
 
 ---
 
