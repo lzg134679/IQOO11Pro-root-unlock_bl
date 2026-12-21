@@ -12,5 +12,5 @@ packageInfo:
   forcedPackageId: '127'
   renameManifestPackage: null
 versionInfo:
-  versionCode: '15'
-  versionName: '4.11'
+  versionCode: '16'
+  versionName: '4.12'

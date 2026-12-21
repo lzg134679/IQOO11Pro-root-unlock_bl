@@ -67,7 +67,7 @@ The 5 mandatory risk dialogs for Bootloader unlock (each requires a 2-second cou
 2. **Start the Shizuku service** (choose one):
    - **On-device (recommended, no PC)**: Settings → About phone → tap Build number 7 times to enable Developer options → Developer options → enable **Wireless debugging** → open Shizuku → **Start via wireless debugging** → pair with the 6-digit code from the Shizuku pairing notification → start the service. Grant notification permission to Shizuku.
    - **ADB**: connect via USB with USB debugging enabled and start Shizuku using the official ADB instructions.
-3. **Install this app**: install `prebuilt/iQOO11Pro-root-unlock-v4.11.apk` (or build it yourself — see [docs/BUILD.md](docs/BUILD.md)).
+3. **Install this app**: install `prebuilt/iQOO11Pro-root-unlock-v4.12.apk` (or build it yourself — see [docs/BUILD.md](docs/BUILD.md)).
 
 > Note: Shizuku may not auto-start after a reboot; start it again as above. A data wipe also removes installed apps (Shizuku and this app), so reinstall them afterwards.
 
@@ -177,14 +177,14 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
 │       │   └── unlock_stage.sh     # unlock BL root stage (write devinfo + wipe + reboot)
 │       └── res/mipmap-*/ic_launcher.png
 └── prebuilt/
-    └── iQOO11Pro-root-unlock-v4.11.apk  # prebuilt signed APK
+    └── iQOO11Pro-root-unlock-v4.12.apk  # prebuilt signed APK
 ```
 
 ---
 
 ## 🔨 Build
 
-- Prebuilt APK: `prebuilt/iQOO11Pro-root-unlock-v4.11.apk` (versionName 4.11 / versionCode 15).
+- Prebuilt APK: `prebuilt/iQOO11Pro-root-unlock-v4.12.apk` (versionName 4.12 / versionCode 16).
 - Full build instructions (Android Studio / apktool CLI): see **[docs/BUILD.md](docs/BUILD.md)**.
 - **The signing key is NOT in this repository.** The prebuilt APK is signed with the repository owner's own key; use your own keystore when building and never commit keystore files or passwords.
 
@@ -210,6 +210,7 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
 - Only tested on **iQOO 11 Pro (V2254A / PD2254D) + OriginOS 5 (15.2.12.2 / Android 15) + kernel 5.15.178-g3dc7c01077b8-dirty**. Other models/versions are untested and **very likely to brick**.
 - Temporary root is lost on reboot; unlocking the Bootloader **erases all data**.
 - Measured overall success rate (root without reboot = success, reboot = failure; GhostLock/GPU auto-retry inside one tap, UAR makes one attempt per tap): **GhostLock 70% (10 taps), GPU 50% (6 taps), UAR 30% (10 taps; combined with early adb validation 2/9 it is 5/19 ≈ 26%)**; average time on success about **25.8 s / 59.4 s / 11.7 s** respectively. Failures may cause a kernel panic reboot or long retries; small sample, for reference only.
+- **v4.12 fixes a CRLF line-ending bug in the unlock BL scripts**: in v4.8–v4.11, `unlock_script.sh` / `unlock_stage.sh` were saved with Windows CRLF line endings; `/system/bin/sh` treated the trailing `\r` as part of variable values (e.g. `WORK=/data/local/tmp\r`), so the unlock script could not create its log/result files and exited with `exit=1` immediately (symptom: tapping unlock BL shows "unlock failed (exit=1), devinfo not written"). v4.12 converts both unlock scripts to LF and verifies the script starts normally, detects the GhostLock/UAR root bridge, and reaches the devinfo-write stage.
 - **UAR is marked NOT RECOMMENDED**: besides having the lowest success rate and hard dependency on the exact kernel build, obtaining temporary root with it makes the phone noticeably laggy, slows every screen-off → screen-on transition, and manually disabling 「USB 调试」 in Developer options immediately crashes/reboots the phone and loses temporary root. The app shows it with a light-red/red-outlined not-recommended card style and a red 【不推荐】 badge, and requires an extra confirmation dialog (green cancel / red "我以知晓并继续") before execution — research/backup use only.
 - After unlocking, the Bootloader is unlocked/orange, which may affect OTA updates and some banking/payment/DRM apps.
 - Check that the unlocked state survives system updates or factory resets before relying on it.

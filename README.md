@@ -67,7 +67,7 @@
 2. **启动 Shizuku 服务**（二选一）：
    - **手机端（推荐，无需电脑）**：设置 → 关于手机 → 连续点击版本号开启开发者选项 → 开发者选项 → 开启「无线调试」→ 打开 Shizuku → 选择「通过无线调试启动」→ 按提示完成配对码配对（通知栏中展开 Shizuku 配对通知输入 6 位配对码）→ 启动服务。建议授予 Shizuku 通知权限。
    - **ADB 方式**：USB 连接电脑并开启 USB 调试后，通过 Shizuku 官方文档中的 ADB 启动方式拉起服务。
-3. **安装本工具**：安装 `prebuilt/iQOO11Pro-root-unlock-v4.11.apk`（或自行编译，见 [docs/BUILD.md](docs/BUILD.md)）。
+3. **安装本工具**：安装 `prebuilt/iQOO11Pro-root-unlock-v4.12.apk`（或自行编译，见 [docs/BUILD.md](docs/BUILD.md)）。
 
 > 注：Android 重启后 Shizuku 服务可能不会自动运行，需要重新按上述步骤启动；清空数据后已安装的应用（含 Shizuku 与本工具）也会被清除，需要重新安装。
 
@@ -176,14 +176,14 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
 │       │   └── unlock_stage.sh     # 解锁 BL：root 阶段（写 devinfo + 清数据 + 重启）
 │       └── res/mipmap-*/ic_launcher.png
 └── prebuilt/
-    └── iQOO11Pro-root-unlock-v4.11.apk  # 预编译签名安装包
+    └── iQOO11Pro-root-unlock-v4.12.apk  # 预编译签名安装包
 ```
 
 ---
 
 ## 🔨 构建
 
-- 预编译 APK：`prebuilt/iQOO11Pro-root-unlock-v4.11.apk`（versionName 4.11 / versionCode 15）。
+- 预编译 APK：`prebuilt/iQOO11Pro-root-unlock-v4.12.apk`（versionName 4.12 / versionCode 16）。
 - 完整构建方法（Android Studio / apktool 命令行）见 **[docs/BUILD.md](docs/BUILD.md)**。
 - **签名密钥不在仓库中**；预编译包使用仓库持有者的自用密钥签名，自行构建请使用你自己的 keystore，勿将 keystore/密码提交到仓库。
 
@@ -210,6 +210,7 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
 - 仅 **iQOO 11 Pro（V2254A / PD2254D）+ OriginOS 5（15.2.12.2 / Android 15）+ 内核 5.15.178-g3dc7c01077b8-dirty** 实测通过；其他机型/版本未验证，**大概率变砖**。
 - 临时 root 重启后失效；解锁 Bootloader 会**清空所有数据**。
 - 实测综合成功率（不重启获得 root 为成功，重启为失败；GhostLock/GPU 单次点击含脚本内自动重试，UAR 单次点击仅一次尝试）：**GhostLock 70%（10 次点击）、GPU 50%（6 次点击）、UAR 30%（10 次点击，叠加早期 adb 验证 2/9 合计约 26%）**，成功平均耗时分别约 **25.8 秒 / 59.4 秒 / 11.7 秒**；失败可能导致手机 panic 重启或长时间重试；样本量较小，仅供参考。
+- **v4.12 修复解锁 BL 脚本 CRLF 行尾问题**：v4.8–v4.11 的 `unlock_script.sh` / `unlock_stage.sh` 被写入了 Windows CRLF 行尾，`/system/bin/sh` 将行尾 `\r` 当作变量内容（如 `WORK=/data/local/tmp\r`），导致解锁脚本启动时无法创建日志/结果文件而立即 `exit=1`（现象：点「解锁 BL」提示「解锁失败 exit=1，devinfo 未写入或校验未通过」）。v4.12 已将两个解锁脚本统一为 LF 行尾并验证：脚本可正常启动、识别 GhostLock/UAR root 桥接、进入写 devinfo 分支。
 - **UAR 方案标记为不推荐**：除成功率最低、依赖本机内核精确版本外，获取临时 root 后还会明显变卡、每次熄屏到亮屏时间变长；在开发者选项中手动关闭「USB 调试」会直接导致手机崩溃重启并丢失临时 root。App 内以淡红底/红描边样式与红色【不推荐】标识展示，点击执行时额外弹窗确认（绿取消/红我以知晓并继续），仅建议作为研究/备用路线。
 - 解锁后 Bootloader 为解锁 / orange 状态，可能影响 OTA、部分银行/支付/DRM 应用。
 - 刷新/升级系统或恢复出厂设置前，请先确认解锁状态是否保留。
