@@ -12,6 +12,9 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.Menu;
@@ -52,6 +55,10 @@ public class MainActivity extends Activity {
     private static final int C_SUB = 0xFF6B7280;
     private static final int C_BLUE = 0xFF2F6BFF;
     private static final int C_RED = 0xFFE5484D;
+    private static final int C_RED_DARK = 0xFFB42318;
+    private static final int C_RED_BG = 0xFFFFF6F6;
+    private static final int C_RED_BG_SEL = 0xFFFFE7E7;
+    private static final int C_RED_STROKE = 0xFFEFB9B9;
     private static final int C_GREEN_BTN = 0xFF1FA463;
     private static final int C_GREEN = 0xFF12A150;
     private static final int C_GREEN_DARK = 0xFF0B7A3E;
@@ -83,6 +90,7 @@ public class MainActivity extends Activity {
             + "综合成功率：50%\n"
             + "综合平均时间：约 59.4 秒";
     private static final String UAR_TITLE = "UAR 内核提权";
+    private static final String UAR_TAG = "【不推荐】";
     private static final String UAR_DETAIL =
             "利用漏洞：CVE-2026-143204（Linux 内核 TCP UAF）\n"
             + "综合成功率：30%\n"
@@ -500,7 +508,7 @@ public class MainActivity extends Activity {
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setTextColor(C_TITLE);
-        title.setText(uar ? UAR_TITLE : (ghost ? GHOST_TITLE : GPU_TITLE));
+        title.setText(uar ? buildUarTitle(false) : (ghost ? GHOST_TITLE : GPU_TITLE));
         card.addView(title);
 
         TextView detail = new TextView(this);
@@ -547,6 +555,31 @@ public class MainActivity extends Activity {
                 selected ? C_BLUE : C_STROKE));
         if (title != null) {
             title.setTextColor(selected ? C_BLUE : C_TITLE);
+        }
+    }
+
+    private CharSequence buildUarTitle(boolean selected) {
+        SpannableStringBuilder sb = new SpannableStringBuilder();
+        if (selected) {
+            sb.append("\u2713 ");
+        }
+        sb.append(UAR_TITLE).append(' ');
+        int tagStart = sb.length();
+        sb.append(UAR_TAG);
+        sb.setSpan(new ForegroundColorSpan(C_RED), tagStart, sb.length(),
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return sb;
+    }
+
+    /* 第三个方案（UAR）不推荐样式：淡红底/红描边 + 红色【不推荐】标记，仍可选中 */
+    private void styleUarCard(LinearLayout card, TextView title, boolean selected) {
+        if (card == null) {
+            return;
+        }
+        card.setBackground(roundRect(selected ? C_RED_BG_SEL : C_RED_BG, 14, selected ? 2 : 1,
+                selected ? C_RED : C_RED_STROKE));
+        if (title != null) {
+            title.setTextColor(C_TITLE);
         }
     }
 
@@ -708,6 +741,17 @@ public class MainActivity extends Activity {
             return;
         }
         final String method = selectedMethod;
+        if (METHOD_UAR.equals(method)) {
+            showUarWarningDialog(method);
+            return;
+        }
+        startExecute(method);
+    }
+
+    private void startExecute(final String method) {
+        if (executing || unlockRunning) {
+            return;
+        }
         executing = true;
         runMessage = "准备中…";
         render();
@@ -717,6 +761,112 @@ public class MainActivity extends Activity {
                 doExecute(method);
             }
         }).start();
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* 第三方案（UAR）额外弹窗：绿【取消】 / 红【我以知晓并继续】          */
+    /* ------------------------------------------------------------------ */
+
+    private void showUarWarningDialog(final String method) {
+        if (isFinishing()) {
+            return;
+        }
+        final Dialog d = new Dialog(this);
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        d.setCancelable(true);
+        d.setCanceledOnTouchOutside(false);
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackground(roundRect(C_CARD, 20, 0, 0));
+        box.setPadding(dp(22), dp(22), dp(22), dp(18));
+
+        TextView title = new TextView(this);
+        title.setText("\u26A0 UAR 方案不推荐使用");
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setTextColor(C_RED_DARK);
+        box.addView(title);
+
+        TextView msg = new TextView(this);
+        msg.setText("UAR 方案（CVE-2026-143204）实测综合成功率仅约 30%，且已确认获取临时 root 后存在以下问题：\n\n"
+                + "· 手机可能会明显变卡；\n"
+                + "· 每次从熄屏到亮屏都需要更长时间；\n"
+                + "· 在开发者选项中手动关闭「USB 调试」，会直接导致手机崩溃重启，并丢失临时 root。\n\n"
+                + "如非必要，建议改用 GhostLock 或 GPU 方案。是否仍要使用 UAR 方案获取临时 root？");
+        msg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+        msg.setTextColor(0xFF374151);
+        msg.setLineSpacing(dp(3), 1f);
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        mlp.setMargins(0, dp(12), 0, 0);
+        box.addView(msg, mlp);
+
+        LinearLayout btnRow = new LinearLayout(this);
+        btnRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rlp.setMargins(0, dp(20), 0, 0);
+        box.addView(btnRow, rlp);
+
+        final Button cancel = new Button(this);
+        cancel.setText("取消");
+        cancel.setAllCaps(false);
+        cancel.setTextColor(Color.WHITE);
+        cancel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        cancel.setTypeface(Typeface.DEFAULT_BOLD);
+        cancel.setBackground(roundRect(C_GREEN_BTN, 12, 0, 0));
+        cancel.setPadding(dp(4), 0, dp(4), 0);
+        cancel.setMinWidth(0);
+        cancel.setMinimumWidth(0);
+        cancel.setMinHeight(0);
+        cancel.setMinimumHeight(0);
+        btnRow.addView(cancel, new LinearLayout.LayoutParams(0, dp(48), 1f));
+
+        final Button go = new Button(this);
+        go.setText("我以知晓并继续");
+        go.setAllCaps(false);
+        go.setTextColor(Color.WHITE);
+        go.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+        go.setTypeface(Typeface.DEFAULT_BOLD);
+        go.setBackground(roundRect(C_RED, 12, 0, 0));
+        go.setPadding(dp(2), 0, dp(2), 0);
+        go.setMinWidth(0);
+        go.setMinimumWidth(0);
+        go.setMinHeight(0);
+        go.setMinimumHeight(0);
+        LinearLayout.LayoutParams gop = new LinearLayout.LayoutParams(0, dp(48), 1f);
+        gop.setMargins(dp(10), 0, 0, 0);
+        btnRow.addView(go, gop);
+
+        cancel.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                try {
+                    d.dismiss();
+                } catch (Throwable t) {
+                }
+                Toast.makeText(MainActivity.this, "已取消执行", Toast.LENGTH_SHORT).show();
+            }
+        });
+        go.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                try {
+                    d.dismiss();
+                } catch (Throwable t) {
+                }
+                startExecute(method);
+            }
+        });
+
+        d.setContentView(box);
+        d.show();
+        Window w = d.getWindow();
+        if (w != null) {
+            int width = (int) (getResources().getDisplayMetrics().widthPixels * 0.92f);
+            w.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
     }
 
     private void setRunMessage(final String msg) {
@@ -1438,7 +1588,7 @@ public class MainActivity extends Activity {
             cardUar.setEnabled(!locked);
             styleMethodCard(cardGhost, tvGhostTitle, ghostSelected);
             styleMethodCard(cardGpu, tvGpuTitle, gpuSelected);
-            styleMethodCard(cardUar, tvUarTitle, uarSelected);
+            styleUarCard(cardUar, tvUarTitle, uarSelected);
             if (tvGhostTitle != null) {
                 tvGhostTitle.setText(ghostSelected ? "✓ " + GHOST_TITLE : GHOST_TITLE);
             }
@@ -1446,7 +1596,7 @@ public class MainActivity extends Activity {
                 tvGpuTitle.setText(gpuSelected ? "✓ " + GPU_TITLE : GPU_TITLE);
             }
             if (tvUarTitle != null) {
-                tvUarTitle.setText(uarSelected ? "✓ " + UAR_TITLE : UAR_TITLE);
+                tvUarTitle.setText(buildUarTitle(uarSelected));
             }
 
             btnExecute.setVisibility(View.VISIBLE);

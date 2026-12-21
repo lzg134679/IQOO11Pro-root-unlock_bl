@@ -24,7 +24,7 @@
 - **One-tap temporary root (three switchable methods)**: no PC needed. Runs the exploit inside Shizuku's `shell` domain (UID 2000, `Seccomp_filters=0`) to bypass the `untrusted_app` seccomp restriction. Without root, the app shows selectable method cards:
   - **GhostLock kernel escalation (default)**: CVE-2026-43499, measured overall success rate **70%**, average time **~25.8 s**;
   - **GPU graphics escalation (original method)**: CVE-2025-21479, measured overall success rate **50%**, average time **~59.4 s**;
-  - **UAR kernel escalation (third method, experimental)**: CVE-2026-143204, measured overall success rate **30%**, average time **~11.7 s** (one single attempt per tap; failures are mostly kernel panics / reboots);
+  - **UAR kernel escalation (third method, experimental, NOT RECOMMENDED)**: CVE-2026-143204, measured overall success rate **30%**, average time **~11.7 s** (one single attempt per tap; failures are mostly kernel panics / reboots). Its card uses a not-recommended style (light red background / red outline) with a red **【不推荐】** badge, yet remains selectable. Choosing it and tapping 「一键执行」 shows an extra warning dialog (green 【取消】 / red 【我以知晓并继续】) listing the side effects: noticeable lag after obtaining temp root, longer time from screen-off to screen-on, and disabling 「USB 调试」 in Developer options causing an immediate crash/reboot and loss of temporary root;
   - Each card shows a large method name plus 3 detail lines (exploited CVE, overall success rate, overall average time). GhostLock and GPU retry automatically within one tap, while UAR makes exactly one attempt per tap; a phone reboot means this tap failed; on success the panel turns green "✓ 已有 root 权限".
 - **In-app Bootloader unlock**: top-right **More options → 解锁BL**. It first verifies temporary root and Bootloader state, then walks through **5 mandatory 2-second-read risk dialogs** (the confirm button counts down and only turns red/clickable at 0; cancel is green). After the final confirmation it writes `devinfo`, verifies the read-back, wipes data and reboots automatically.
 - **Live status UI**: top card shows Shizuku connection state (with a green "连接" button when disconnected); the bottom panel fills the remaining space and shows the root state. Without root it shows the method selector, risk hint and the one-tap execute button.
@@ -35,13 +35,19 @@
 
 ## 📱 Screenshots
 
-| No-root home (default GhostLock method) | GPU method selected | UAR method selected (third method) |
+| No-root home (default GhostLock method) | GPU method selected | UAR method selected (red 【不推荐】) |
 | :---: | :---: | :---: |
 | <img src="docs/images/app_home_no_root.png" width="250"> | <img src="docs/images/app_home_gpu_selected.png" width="250"> | <img src="docs/images/app_home_uar_selected.png" width="250"> |
 
 | Running (UAR single attempt) | Temporary root acquired | Precheck prompt (no temporary root) |
 | :---: | :---: | :---: |
 | <img src="docs/images/app_running.png" width="250"> | <img src="docs/images/app_root_success.png" width="250"> | <img src="docs/images/precheck_no_root.png" width="250"> |
+
+Selecting the UAR method and tapping 「一键执行」 shows an extra not-recommended warning dialog (green 【取消】 / red 【我以知晓并继续】):
+
+| UAR extra confirmation dialog |
+| :---: |
+| <img src="docs/images/app_uar_warning.png" width="250"> |
 
 The 5 mandatory risk dialogs for Bootloader unlock (each requires a 2-second countdown before the red Confirm becomes clickable):
 
@@ -61,7 +67,7 @@ The 5 mandatory risk dialogs for Bootloader unlock (each requires a 2-second cou
 2. **Start the Shizuku service** (choose one):
    - **On-device (recommended, no PC)**: Settings → About phone → tap Build number 7 times to enable Developer options → Developer options → enable **Wireless debugging** → open Shizuku → **Start via wireless debugging** → pair with the 6-digit code from the Shizuku pairing notification → start the service. Grant notification permission to Shizuku.
    - **ADB**: connect via USB with USB debugging enabled and start Shizuku using the official ADB instructions.
-3. **Install this app**: install `prebuilt/iQOO11Pro-root-unlock-v4.10.apk` (or build it yourself — see [docs/BUILD.md](docs/BUILD.md)).
+3. **Install this app**: install `prebuilt/iQOO11Pro-root-unlock-v4.11.apk` (or build it yourself — see [docs/BUILD.md](docs/BUILD.md)).
 
 > Note: Shizuku may not auto-start after a reboot; start it again as above. A data wipe also removes installed apps (Shizuku and this app), so reinstall them afterwards.
 
@@ -79,10 +85,12 @@ The 5 mandatory risk dialogs for Bootloader unlock (each requires a 2-second cou
 | :--- | :--- | :---: | :---: | :--- |
 | **GhostLock kernel escalation** (default) | CVE-2026-43499 (Linux futex PI / rtmutex race) | **70%** | **~25.8 s** | kernel panic reboot, ends in ~50–60 s |
 | **GPU graphics escalation** (original) | CVE-2025-21479 (Qualcomm KGSL GPU page-table exploit) | **50%** | **~59.4 s** | panic reboot (~9 min) or keeps retrying past 12 min |
-| **UAR kernel escalation** (third method, experimental) | CVE-2026-143204 (Linux TCP OOO UAF, RebirthRoot 5.15 port) | **30%** | **~11.7 s** | mostly kernel panic reboot (~55–60 s); occasionally leak miss ends in ~10 s — reboot before retrying |
+| **UAR kernel escalation** (third method, **NOT RECOMMENDED**) | CVE-2026-143204 (Linux TCP OOO UAF, RebirthRoot 5.15 port) | **30%** | **~11.7 s** | mostly kernel panic reboot (~55–60 s); occasionally leak miss ends in ~10 s — reboot before retrying |
 
    > Measurement definition: one tap = one press of 「一键执行」; GhostLock / GPU retry automatically within that single tap, while UAR makes only one attempt per tap; **root obtained without a reboot = success, phone reboot = failure**; overall success rate = successful taps / total taps; average time = mean duration of successful taps. The in-app cards show only the percentage and average time. These are small-sample measurements on the test device (GhostLock 10 taps, GPU 6 taps, UAR 10 taps): UAR succeeded 3/10 = 30% (success times 19.1 / 8.0 / 8.0 s); combined with the earlier adb validation 2/9, total 5/19 ≈ 26%. UAR is clearly less reliable than the other two and is offered as a backup / research route only.
+   > **UAR is a not-recommended method (red 【不推荐】 badge on its card)**: measured side effects — the phone may become noticeably laggy after obtaining temporary root; every screen-off → screen-on transition takes longer; manually disabling 「USB 调试」 in Developer options immediately crashes/reboots the phone and loses temporary root. It remains selectable, but an extra warning dialog must be confirmed before execution;
 4. Tap the blue **「一键执行」** button at the bottom. On first use, grant Shizuku permission via **「始终允许」**.
+   - **If the UAR (not-recommended) method is selected**: an extra dialog "⚠ UAR 方案不推荐使用" appears listing the lag / slower wake / crash-reboot-and-root-loss on disabling USB debugging issues. Tap green 【取消】 to abort without running any script, or red 【我以知晓并继续】 to proceed (GhostLock / GPU never show this dialog).
 5. Keep the screen on and stay in the app while the script retries automatically. **The phone may reboot during the attempt**:
    - **A reboot means this attempt FAILED** (it is not a success). Reopen the app and try again.
    - All three methods may trigger a kernel panic reboot when exploitation fails; **a normal successful run does NOT reboot the phone**.
@@ -169,14 +177,14 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
 │       │   └── unlock_stage.sh     # unlock BL root stage (write devinfo + wipe + reboot)
 │       └── res/mipmap-*/ic_launcher.png
 └── prebuilt/
-    └── iQOO11Pro-root-unlock-v4.10.apk  # prebuilt signed APK
+    └── iQOO11Pro-root-unlock-v4.11.apk  # prebuilt signed APK
 ```
 
 ---
 
 ## 🔨 Build
 
-- Prebuilt APK: `prebuilt/iQOO11Pro-root-unlock-v4.10.apk` (versionName 4.10 / versionCode 14).
+- Prebuilt APK: `prebuilt/iQOO11Pro-root-unlock-v4.11.apk` (versionName 4.11 / versionCode 15).
 - Full build instructions (Android Studio / apktool CLI): see **[docs/BUILD.md](docs/BUILD.md)**.
 - **The signing key is NOT in this repository.** The prebuilt APK is signed with the repository owner's own key; use your own keystore when building and never commit keystore files or passwords.
 
@@ -201,7 +209,8 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
 
 - Only tested on **iQOO 11 Pro (V2254A / PD2254D) + OriginOS 5 (15.2.12.2 / Android 15) + kernel 5.15.178-g3dc7c01077b8-dirty**. Other models/versions are untested and **very likely to brick**.
 - Temporary root is lost on reboot; unlocking the Bootloader **erases all data**.
-- Measured overall success rate (root without reboot = success, reboot = failure; GhostLock/GPU auto-retry inside one tap, UAR makes one attempt per tap): **GhostLock 70% (10 taps), GPU 50% (6 taps), UAR 30% (10 taps; combined with early adb validation 2/9 it is 5/19 ≈ 26%)**; average time on success about **25.8 s / 59.4 s / 11.7 s** respectively. Failures may cause a kernel panic reboot or long retries; small sample, for reference only. UAR is an experimental third method with the lowest reliability and exact-kernel dependency — use it as a backup route only.
+- Measured overall success rate (root without reboot = success, reboot = failure; GhostLock/GPU auto-retry inside one tap, UAR makes one attempt per tap): **GhostLock 70% (10 taps), GPU 50% (6 taps), UAR 30% (10 taps; combined with early adb validation 2/9 it is 5/19 ≈ 26%)**; average time on success about **25.8 s / 59.4 s / 11.7 s** respectively. Failures may cause a kernel panic reboot or long retries; small sample, for reference only.
+- **UAR is marked NOT RECOMMENDED**: besides having the lowest success rate and hard dependency on the exact kernel build, obtaining temporary root with it makes the phone noticeably laggy, slows every screen-off → screen-on transition, and manually disabling 「USB 调试」 in Developer options immediately crashes/reboots the phone and loses temporary root. The app shows it with a light-red/red-outlined not-recommended card style and a red 【不推荐】 badge, and requires an extra confirmation dialog (green cancel / red "我以知晓并继续") before execution — research/backup use only.
 - After unlocking, the Bootloader is unlocked/orange, which may affect OTA updates and some banking/payment/DRM apps.
 - Check that the unlocked state survives system updates or factory resets before relying on it.
 
