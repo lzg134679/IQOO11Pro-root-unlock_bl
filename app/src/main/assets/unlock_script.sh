@@ -32,15 +32,17 @@ EXP="$WORK/uar_exploit"
 ROOTME="$WORK/uar_rootme"
 STAGE="$WORK/uar_unlock_stage.sh"
 cp -f "$LIBDIR/libexploit.so" "$EXP" || { echo "cp exploit failed"; echo "CP_FAIL" > "$RESULT"; exit 1; }
-# GhostLock 临时 root：uar_rootme 是桥接脚本，不能覆盖成 GPU rootme ELF
-GHOST_BRIDGE=0
-if [ -f "$WORK/gl_root_active" ]; then
-  GB=$(cat "$WORK/gl_root_active" 2>/dev/null | tr -d '\r\n')
-  CB=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null | tr -d '\r\n')
-  if [ -n "$CB" ] && [ "$GB" = "$CB" ]; then GHOST_BRIDGE=1; fi
-fi
-if [ "$GHOST_BRIDGE" = "1" ]; then
-  echo "ghostlock root bridge active: keep $ROOTME proxy"
+# 临时 root 桥接（GhostLock / UAR）：uar_rootme 是桥接脚本，不能覆盖成 GPU rootme ELF
+ROOT_BRIDGE=0
+CB=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null | tr -d '\r\n')
+for HF in "$WORK/gl_root_active" "$WORK/uar_root_active"; do
+  if [ -f "$HF" ]; then
+    GB=$(cat "$HF" 2>/dev/null | tr -d '\r\n')
+    if [ -n "$CB" ] && [ "$GB" = "$CB" ]; then ROOT_BRIDGE=1; fi
+  fi
+done
+if [ "$ROOT_BRIDGE" = "1" ]; then
+  echo "root bridge active (ghost/uar): keep $ROOTME proxy"
 else
   cp -f "$LIBDIR/librootme.so" "$ROOTME" || { echo "cp rootme failed"; echo "CP_FAIL" > "$RESULT"; exit 1; }
 fi
