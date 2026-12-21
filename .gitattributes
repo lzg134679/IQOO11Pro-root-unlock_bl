@@ -1,0 +1,12 @@
+# 这些文件是 shell 脚本（即使扩展名为 .so），必须始终使用 LF 行尾。
+# /system/bin/sh 会把行尾的 \r 当作变量内容（例如 WORK=/data/local/tmp\r），
+# 导致解锁脚本无法创建日志/结果文件而 exit=1。用 -text 禁止 git 做任何行尾转换。
+app/src/main/assets/*.sh -text
+app/libs/arm64-v8a/libroot_script.so -text
+app/libs/arm64-v8a/libunlock_script.so -text
+app/libs/arm64-v8a/libunlock_stage.so -text
+
+# 其余二进制 .so / 图片保持原样
+*.so -text
+*.png binary
+*.apk binary
