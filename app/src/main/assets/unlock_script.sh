@@ -13,6 +13,37 @@ LOG="$WORK/uar_unlock.log"
 STATUS="/sdcard/UAR_UNLOCK_STATUS.txt"
 RESULT="$WORK/uar_unlock_result"
 
+# ---- shell 域清数据 + 重启（uid 2000，binder 可用） ----
+# stage 在 kernel 域执行时 cmd recovery / am 会报 Can't find service，
+# 所以清数据必须由本脚本（Shizuku shell 域）完成，不能在 stage 里做。
+do_shell_wipe() {
+  echo "WIPING_DATA $(date)" > "$STATUS"
+  echo "WIPING_DATA"
+  sync
+  OUT=$(/system/bin/cmd recovery wipe f2fs 2>&1)
+  RC=$?
+  echo "shell cmd recovery wipe rc=$RC out=$OUT"
+  if [ "$RC" != "0" ]; then
+    echo "MASTER_CLEAR_FALLBACK"
+    OUT2=$(/system/bin/am broadcast -a android.intent.action.MASTER_CLEAR --user 0 2>&1)
+    RC2=$?
+    echo "MASTER_CLEAR rc=$RC2 out=$OUT2"
+    if [ "$RC2" != "0" ]; then
+      echo "WIPE_TRIGGER_FAILED"
+      echo "WIPE_FAIL" > "$RESULT"
+      echo "WIPE_FAIL $(date)" > "$STATUS"
+      return 1
+    fi
+  fi
+  echo "WIPE_TRIGGERED"
+  echo "WIPE_TRIGGERED $(date)" > "$STATUS"
+  sleep 6
+  echo "REBOOTING"
+  sync
+  /system/bin/reboot
+  return 0
+}
+
 exec >>"$LOG" 2>&1
 
 echo ""
@@ -61,7 +92,12 @@ if [ -x "$ROOTME" ]; then
       RC=$?
       echo "stage direct exit rc=$RC"
       if [ -f "$RESULT" ]; then
-        echo "result=$(cat "$RESULT" 2>/dev/null)"
+        R=$(cat "$RESULT" 2>/dev/null)
+        echo "result=$R"
+        if [ "$R" = "WRITTEN_OK" ]; then
+          # devinfo 已写入，清数据改在 shell 域执行（kernel 域 binder 不可用）
+          do_shell_wipe
+        fi
         exit 0
       fi
       echo "STAGE_NO_RESULT" > "$RESULT"
@@ -86,10 +122,15 @@ while [ "$i" -lt "$MAX" ]; do
   echo "$OUT" | grep -E "GPU R/W ready|patched|uid=0|exhausted|stext|signal|ROOT_CMD" | head -10
 
   if [ -f "$RESULT" ]; then
-    echo "stage result=$(cat "$RESULT" 2>/dev/null)"
+    R=$(cat "$RESULT" 2>/dev/null)
+    echo "stage result=$R"
+    if [ "$R" = "WRITTEN_OK" ]; then
+      # devinfo 已写入，清数据改在 shell 域执行（kernel 域 binder 不可用）
+      do_shell_wipe
+    fi
     exit 0
   fi
-  # stage 若已经写入并触发清数据/重启，设备可能很快离线；若还能返回且无 result 则重试
+  # stage 若已经写入 devinfo 并交由 shell 域清数据/重启，设备可能很快离线；若还能返回且无 result 则重试
   echo "attempt $i failed, retrying..."
   sleep 1
 done

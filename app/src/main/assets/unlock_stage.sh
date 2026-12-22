@@ -95,31 +95,12 @@ else
   echo "WRITE_FAIL $(date)" > "$STATUS"
   exit 1
 fi
+# ---- 6. 清数据交由调用方 unlock_script.sh 在 shell 域执行 ----
+# 【2026-12-22 修复】本 stage 可能被 kernel 域 rootme 桥接执行（GhostLock root 已生效时），
+# 该域 binder 上下文不对，cmd recovery / am 均报 Can't find service（rc=20）。
+# 因此 stage 只负责写 devinfo 并标记 WRITTEN_OK，清数据与重启由 unlock_script.sh
+# 在 Shizuku shell 域（uid 2000）执行——该域实测 cmd recovery wipe f2fs 可用。
 echo "WRITTEN_OK" > "$RESULT"
-
-# ---- 6. 清除全部数据并重启（Android 15 recovery wipe 命令） ----
-echo "WIPING_DATA $(date)" > "$STATUS"
-echo "WIPING_DATA"
-sync
-OUT=$(/system/bin/cmd recovery wipe f2fs 2>&1)
-RC=$?
-echo "cmd recovery wipe rc=$RC out=$OUT"
-if [ "$RC" != "0" ]; then
-  echo "MASTER_CLEAR_FALLBACK"
-  OUT2=$(/system/bin/am broadcast -a android.intent.action.MASTER_CLEAR --user 0 2>&1)
-  RC2=$?
-  echo "MASTER_CLEAR rc=$RC2 out=$OUT2"
-  if [ "$RC2" != "0" ]; then
-    echo "WIPE_TRIGGER_FAILED"
-    echo "WIPE_FAIL" > "$RESULT"
-    echo "WIPE_FAIL $(date)" > "$STATUS"
-    exit 1
-  fi
-fi
-echo "WIPE_TRIGGERED"
-echo "WIPE_TRIGGERED $(date)" > "$STATUS"
-sleep 6
-echo "REBOOTING"
-sync
-/system/bin/reboot
+echo "WRITTEN_OK $(date)" > "$STATUS"
+echo "DEVINFO_WRITTEN_WIPE_DEFERRED_TO_SHELL"
 exit 0

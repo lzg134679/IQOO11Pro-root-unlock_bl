@@ -67,7 +67,7 @@
 2. **启动 Shizuku 服务**（二选一）：
    - **手机端（推荐，无需电脑）**：设置 → 关于手机 → 连续点击版本号开启开发者选项 → 开发者选项 → 开启「无线调试」→ 打开 Shizuku → 选择「通过无线调试启动」→ 按提示完成配对码配对（通知栏中展开 Shizuku 配对通知输入 6 位配对码）→ 启动服务。建议授予 Shizuku 通知权限。
    - **ADB 方式**：USB 连接电脑并开启 USB 调试后，通过 Shizuku 官方文档中的 ADB 启动方式拉起服务。
-3. **安装本工具**：安装 `prebuilt/iQOO11Pro-root-unlock-v4.12.apk`（或自行编译，见 [docs/BUILD.md](docs/BUILD.md)）。
+3. **安装本工具**：安装 `prebuilt/iQOO11Pro-root-unlock-v4.13.apk`（或自行编译，见 [docs/BUILD.md](docs/BUILD.md)）。
 
 > 注：Android 重启后 Shizuku 服务可能不会自动运行，需要重新按上述步骤启动；清空数据后已安装的应用（含 Shizuku 与本工具）也会被清除，需要重新安装。
 
@@ -138,7 +138,7 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
    - **GPU 图形提权（原方案）**：运行 GPU exploit（CVE-2025-21479，高通 Adreno GPU / `msm_kgsl`），命中后 patch `__arm64_sys_vhangup` 并执行以 root 身份运行的 `ROOT_CMD`，生成 `uid=0` 的 root 命令执行通道；`/data/local/tmp/uar_rootme` 可在本次启动内执行 root 命令；
    - **UAR 内核提权（第三方案）**：运行移植自 RebirthRoot 的 `libuar_stage.so`（CVE-2026-143204，TCP OOO UAF：`TCP_DEFER_ACCEPT` + cBPF 拖包 + `connect(AF_UNSPEC)` 造成 OOO skb 悬垂指针；Stage A 用 `io_ring_ctx` 重占泄漏 cred/SQES/KASLR slide，Stage B 用 AF_UNIX 大包重占 fclone slab，经 CFI 白名单 destructor 将 `cred->cap_effective` 写为 `0xffffffffffffff00`、`selinux_state.enforcing` 置 0），再 ptrace 注入 `ueventd` 运行 `root_payload`，成功后在 `127.0.0.1:14444` 提供 root shell；`/data/local/tmp/uar_rootme` 为桥接脚本，经 `nc` 转发命令（带 `uar_root_active` boot_id 心跳）；每次点击仅尝试一次，失败多为内核 panic 重启；成功后需保留 exploit 进程休眠；
    - 三套方案成功标志均为 `/data/local/tmp/UAR_ROOT_OK`、`/sdcard/UAR_ROOT_OK`、`/sdcard/UAR_ROOT_ID.txt`（附 `/sdcard/UAR_ROOT_BOOTID.txt` 当前 boot_id）。
-3. **解锁 Bootloader**：校验状态后，以 root 读取并备份 `/dev/block/by-name/devinfo`（4 KB，magic `ANDROID-BOOT!`），确认 0x0D/0x0E 为 `00 00` 后仅将其改为 `01 01`，写入并回读逐字节比对；随后调用 Android recovery 擦除数据并重启，引导后 `flash.locked=0`、`verifiedbootstate=orange`、`vbmeta.device_state=unlocked`。
+3. **解锁 Bootloader**：校验状态后，以 root 读取并备份 `/dev/block/by-name/devinfo`（4 KB，magic `ANDROID-BOOT!`），确认 0x0D/0x0E 为 `00 00` 后仅将其改为 `01 01`，写入并回读逐字节比对；随后由 **Shizuku shell 域**调用 Android recovery 擦除数据并重启，引导后 `flash.locked=0`、`verifiedbootstate=orange`、`vbmeta.device_state=unlocked`。清数据刻意放在 shell 域执行而非 root 阶段：当临时 root 来自 GhostLock（root 命令通道为 `u:r:kernel:s0`）时，kernel 域的 binder 上下文不匹配，`cmd recovery wipe` / `am` 会报 `Can't find service`，导致 `WIPE_FAIL`（v4.13 已修）。
 
 > 说明：解锁通过修改 `devinfo` 实现（`secure: yes` 不变，属于 Bootloader 状态 spoof），解锁后设备进入 orange 状态，可能会影响部分银行/支付/DRM 应用。
 
@@ -173,17 +173,17 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
 │       ├── assets/
 │       │   ├── root_script.sh      # 临时 root：一键执行脚本
 │       │   ├── unlock_script.sh    # 解锁 BL：总控脚本（shell 域）
-│       │   └── unlock_stage.sh     # 解锁 BL：root 阶段（写 devinfo + 清数据 + 重启）
+│       │   └── unlock_stage.sh     # 解锁 BL：root 阶段（仅写 devinfo；清数据由 shell 域总控脚本执行）
 │       └── res/mipmap-*/ic_launcher.png
 └── prebuilt/
-    └── iQOO11Pro-root-unlock-v4.12.apk  # 预编译签名安装包
+    └── iQOO11Pro-root-unlock-v4.13.apk  # 预编译签名安装包
 ```
 
 ---
 
 ## 🔨 构建
 
-- 预编译 APK：`prebuilt/iQOO11Pro-root-unlock-v4.12.apk`（versionName 4.12 / versionCode 16）。
+- 预编译 APK：`prebuilt/iQOO11Pro-root-unlock-v4.13.apk`（versionName 4.13 / versionCode 17）。
 - 完整构建方法（Android Studio / apktool 命令行）见 **[docs/BUILD.md](docs/BUILD.md)**。
 - **签名密钥不在仓库中**；预编译包使用仓库持有者的自用密钥签名，自行构建请使用你自己的 keystore，勿将 keystore/密码提交到仓库。
 
@@ -211,6 +211,7 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
 - 临时 root 重启后失效；解锁 Bootloader 会**清空所有数据**。
 - 实测综合成功率（不重启获得 root 为成功，重启为失败；GhostLock/GPU 单次点击含脚本内自动重试，UAR 单次点击仅一次尝试）：**GhostLock 70%（10 次点击）、GPU 50%（6 次点击）、UAR 30%（10 次点击，叠加早期 adb 验证 2/9 合计约 26%）**，成功平均耗时分别约 **25.8 秒 / 59.4 秒 / 11.7 秒**；失败可能导致手机 panic 重启或长时间重试；样本量较小，仅供参考。
 - **v4.12 修复解锁 BL 脚本 CRLF 行尾问题**：v4.8–v4.11 的 `unlock_script.sh` / `unlock_stage.sh` 被写入了 Windows CRLF 行尾，`/system/bin/sh` 将行尾 `\r` 当作变量内容（如 `WORK=/data/local/tmp\r`），导致解锁脚本启动时无法创建日志/结果文件而立即 `exit=1`（现象：点「解锁 BL」提示「解锁失败 exit=1，devinfo 未写入或校验未通过」）。v4.12 已将两个解锁脚本统一为 LF 行尾并验证：脚本可正常启动、识别 GhostLock/UAR root 桥接、进入写 devinfo 分支。
+- **v4.13 修复解锁 BL 的 `WIPE_FAIL`**：当临时 root 来自 GhostLock（默认方案）时，root 命令通道运行在 `u:r:kernel:s0` 域。旧版解锁 stage 在该域内调用 `cmd recovery wipe f2fs` / `am broadcast MASTER_CLEAR` 会报 `Can't find service: recovery/activity`（rc=20），导致 devinfo 已写入 01 01、但清数据失败（`WIPE_FAIL`），再次点击则因 flags 已是 01 01 提示「无需重复解锁」，设备停在「已改 devinfo 但未清数据未重启」的中间态。v4.13 将清数据步骤从 root stage 移到 Shizuku **shell 域**的 `unlock_script.sh`：stage 只写 devinfo 并返回 `WRITTEN_OK`，由 shell 域执行 wipe 与重启（该域 binder 可用，实测正常）。
 - **UAR 方案标记为不推荐**：除成功率最低、依赖本机内核精确版本外，获取临时 root 后还会明显变卡、每次熄屏到亮屏时间变长；在开发者选项中手动关闭「USB 调试」会直接导致手机崩溃重启并丢失临时 root。App 内以淡红底/红描边样式与红色【不推荐】标识展示，点击执行时额外弹窗确认（绿取消/红我以知晓并继续），仅建议作为研究/备用路线。
 - 解锁后 Bootloader 为解锁 / orange 状态，可能影响 OTA、部分银行/支付/DRM 应用。
 - 刷新/升级系统或恢复出厂设置前，请先确认解锁状态是否保留。

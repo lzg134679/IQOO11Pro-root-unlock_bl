@@ -67,7 +67,7 @@ The 5 mandatory risk dialogs for Bootloader unlock (each requires a 2-second cou
 2. **Start the Shizuku service** (choose one):
    - **On-device (recommended, no PC)**: Settings → About phone → tap Build number 7 times to enable Developer options → Developer options → enable **Wireless debugging** → open Shizuku → **Start via wireless debugging** → pair with the 6-digit code from the Shizuku pairing notification → start the service. Grant notification permission to Shizuku.
    - **ADB**: connect via USB with USB debugging enabled and start Shizuku using the official ADB instructions.
-3. **Install this app**: install `prebuilt/iQOO11Pro-root-unlock-v4.12.apk` (or build it yourself — see [docs/BUILD.md](docs/BUILD.md)).
+3. **Install this app**: install `prebuilt/iQOO11Pro-root-unlock-v4.13.apk` (or build it yourself — see [docs/BUILD.md](docs/BUILD.md)).
 
 > Note: Shizuku may not auto-start after a reboot; start it again as above. A data wipe also removes installed apps (Shizuku and this app), so reinstall them afterwards.
 
@@ -139,7 +139,7 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
    - **GPU graphics escalation (original)**: runs the GPU exploit (CVE-2025-21479, Qualcomm Adreno / `msm_kgsl`). On success it patches `__arm64_sys_vhangup` and executes a root `ROOT_CMD`, yielding a uid=0 command channel; `/data/local/tmp/uar_rootme` executes root commands until the next reboot;
    - **UAR kernel escalation (third method)**: runs `libuar_stage.so`, ported from RebirthRoot (CVE-2026-143204, TCP OOO UAF: `TCP_DEFER_ACCEPT` + cBPF packet delaying + `connect(AF_UNSPEC)` leaves a dangling OOO skb; Stage A reclaims it with an `io_ring_ctx` to leak cred/SQES/KASLR slide; Stage B returns the fclone slab to the buddy allocator and reclaims it with AF_UNIX large messages, then CFI-whitelisted destructors write `cred->cap_effective = 0xffffffffffffff00` and `selinux_state.enforcing = 0`). It then ptraces into `ueventd` to run `root_payload`, which serves a root shell on `127.0.0.1:14444`; `/data/local/tmp/uar_rootme` is a bridge script forwarding commands via `nc` (with a `uar_root_active` boot_id heartbeat). One attempt per tap; failures are mostly kernel panics; keep the exploit process sleeping after success;
    - Success markers for all: `/data/local/tmp/UAR_ROOT_OK`, `/sdcard/UAR_ROOT_OK`, `/sdcard/UAR_ROOT_ID.txt` (plus `/sdcard/UAR_ROOT_BOOTID.txt` with the current boot_id).
-3. **Bootloader unlock**: after prechecks, a root stage backs up `/dev/block/by-name/devinfo` (4 KB, magic `ANDROID-BOOT!`), confirms flags at 0x0D/0x0E are `00 00`, changes only those two bytes to `01 01`, writes and verifies byte-for-byte read-back; then invokes Android recovery to wipe data and reboots. After boot: `flash.locked=0`, `verifiedbootstate=orange`, `vbmeta.device_state=unlocked`.
+3. **Bootloader unlock**: after prechecks, a root stage backs up `/dev/block/by-name/devinfo` (4 KB, magic `ANDROID-BOOT!`), confirms flags at 0x0D/0x0E are `00 00`, changes only those two bytes to `01 01`, writes and verifies byte-for-byte read-back; the data wipe and reboot are then executed by the **Shizuku shell domain** (not the root stage). After boot: `flash.locked=0`, `verifiedbootstate=orange`, `vbmeta.device_state=unlocked`. The wipe is deliberately kept in the shell domain: when temporary root comes from GhostLock (root command channel is `u:r:kernel:s0`), the kernel domain's binder context is mismatched and `cmd recovery wipe` / `am` fail with `Can't find service`, causing `WIPE_FAIL` (fixed in v4.13).
 
 > Note: unlocking is implemented by modifying `devinfo` (`secure: yes` remains unchanged; Bootloader state spoofing). The device enters the orange state, which may affect some banking/payment/DRM apps.
 
@@ -174,17 +174,17 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
 │       ├── assets/
 │       │   ├── root_script.sh      # temp-root script (one-tap execute)
 │       │   ├── unlock_script.sh    # unlock BL controller (shell domain)
-│       │   └── unlock_stage.sh     # unlock BL root stage (write devinfo + wipe + reboot)
+│       │   └── unlock_stage.sh     # unlock BL root stage (write devinfo only; wipe/reboot done by shell-domain controller)
 │       └── res/mipmap-*/ic_launcher.png
 └── prebuilt/
-    └── iQOO11Pro-root-unlock-v4.12.apk  # prebuilt signed APK
+    └── iQOO11Pro-root-unlock-v4.13.apk  # prebuilt signed APK
 ```
 
 ---
 
 ## 🔨 Build
 
-- Prebuilt APK: `prebuilt/iQOO11Pro-root-unlock-v4.12.apk` (versionName 4.12 / versionCode 16).
+- Prebuilt APK: `prebuilt/iQOO11Pro-root-unlock-v4.13.apk` (versionName 4.13 / versionCode 17).
 - Full build instructions (Android Studio / apktool CLI): see **[docs/BUILD.md](docs/BUILD.md)**.
 - **The signing key is NOT in this repository.** The prebuilt APK is signed with the repository owner's own key; use your own keystore when building and never commit keystore files or passwords.
 
@@ -211,6 +211,7 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
 - Temporary root is lost on reboot; unlocking the Bootloader **erases all data**.
 - Measured overall success rate (root without reboot = success, reboot = failure; GhostLock/GPU auto-retry inside one tap, UAR makes one attempt per tap): **GhostLock 70% (10 taps), GPU 50% (6 taps), UAR 30% (10 taps; combined with early adb validation 2/9 it is 5/19 ≈ 26%)**; average time on success about **25.8 s / 59.4 s / 11.7 s** respectively. Failures may cause a kernel panic reboot or long retries; small sample, for reference only.
 - **v4.12 fixes a CRLF line-ending bug in the unlock BL scripts**: in v4.8–v4.11, `unlock_script.sh` / `unlock_stage.sh` were saved with Windows CRLF line endings; `/system/bin/sh` treated the trailing `\r` as part of variable values (e.g. `WORK=/data/local/tmp\r`), so the unlock script could not create its log/result files and exited with `exit=1` immediately (symptom: tapping unlock BL shows "unlock failed (exit=1), devinfo not written"). v4.12 converts both unlock scripts to LF and verifies the script starts normally, detects the GhostLock/UAR root bridge, and reaches the devinfo-write stage.
+- **v4.13 fixes `WIPE_FAIL` in the BL unlock flow**: when temporary root comes from GhostLock (the default method), its root command channel runs in the `u:r:kernel:s0` domain. The old unlock stage called `cmd recovery wipe f2fs` / `am broadcast MASTER_CLEAR` from that domain, which failed with `Can't find service: recovery/activity` (rc=20), so `devinfo` was already written to `01 01` but the data wipe failed (`WIPE_FAIL`); a second tap then reported "no need to unlock again" because flags were already `01 01`, leaving the device in an intermediate state (devinfo changed but data not wiped, no reboot). v4.13 moves the wipe out of the root stage into the Shizuku **shell domain** `unlock_script.sh`: the stage only writes `devinfo` and returns `WRITTEN_OK`, and the shell domain performs the wipe and reboot (binder works there; verified on device).
 - **UAR is marked NOT RECOMMENDED**: besides having the lowest success rate and hard dependency on the exact kernel build, obtaining temporary root with it makes the phone noticeably laggy, slows every screen-off → screen-on transition, and manually disabling 「USB 调试」 in Developer options immediately crashes/reboots the phone and loses temporary root. The app shows it with a light-red/red-outlined not-recommended card style and a red 【不推荐】 badge, and requires an extra confirmation dialog (green cancel / red "我以知晓并继续") before execution — research/backup use only.
 - After unlocking, the Bootloader is unlocked/orange, which may affect OTA updates and some banking/payment/DRM apps.
 - Check that the unlocked state survives system updates or factory resets before relying on it.
