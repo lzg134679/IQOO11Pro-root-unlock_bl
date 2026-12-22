@@ -27,6 +27,7 @@
   - **UAR kernel escalation (third method, experimental, NOT RECOMMENDED)**: CVE-2026-143204, measured overall success rate **30%**, average time **~11.7 s** (one single attempt per tap; failures are mostly kernel panics / reboots). Its card uses a not-recommended style (light red background / red outline) with a red **【不推荐】** badge, yet remains selectable. Choosing it and tapping 「一键执行」 shows an extra warning dialog (green 【取消】 / red 【我以知晓并继续】) listing the side effects: noticeable lag after obtaining temp root, longer time from screen-off to screen-on, and disabling 「USB 调试」 in Developer options causing an immediate crash/reboot and loss of temporary root;
   - Each card shows a large method name plus 3 detail lines (exploited CVE, overall success rate, overall average time). GhostLock and GPU retry automatically within one tap, while UAR makes exactly one attempt per tap; a phone reboot means this tap failed; on success the panel turns green "✓ 已有 root 权限".
 - **In-app Bootloader unlock**: top-right **More options → 解锁BL**. It first verifies temporary root and Bootloader state, then walks through **5 mandatory 2-second-read risk dialogs** (the confirm button counts down and only turns red/clickable at 0; cancel is green). After the final confirmation it writes `devinfo`, verifies the read-back, wipes data and reboots automatically.
+- **Re-lock Bootloader (internal build only, NOT in release)**: the "回锁BL（内测）" menu item appears only when compiled with `INTERNAL_BUILD = true`. **The release `prebuilt` APK does NOT show this option.** To use it, download the source and build with `INTERNAL_BUILD = true`. It requires an existing temporary root (GhostLock / GPU / UAR — any of the three; it does NOT auto-acquire root and will prompt you if none is active), then writes `devinfo` back to `00 00`, wipes data and reboots. Re-locking is high risk — see the disclaimer below.
 - **Live status UI**: top card shows Shizuku connection state (with a green "连接" button when disconnected); the bottom panel fills the remaining space and shows the root state. Without root it shows the method selector, risk hint and the one-tap execute button.
 - **Safety fallback**: `devinfo` is backed up and fully verified before writing; if the legacy "device corrupted" prompt ever appears, follow the in-app guidance and manually choose "清除全部数据" (wipe all data).
 - **AI-generated transparent icon & clean Chinese UI**, watermark removed, adapted to the iQOO 11 Pro display.
@@ -67,7 +68,7 @@ The 5 mandatory risk dialogs for Bootloader unlock (each requires a 2-second cou
 2. **Start the Shizuku service** (choose one):
    - **On-device (recommended, no PC)**: Settings → About phone → tap Build number 7 times to enable Developer options → Developer options → enable **Wireless debugging** → open Shizuku → **Start via wireless debugging** → pair with the 6-digit code from the Shizuku pairing notification → start the service. Grant notification permission to Shizuku.
    - **ADB**: connect via USB with USB debugging enabled and start Shizuku using the official ADB instructions.
-3. **Install this app**: install `prebuilt/iQOO11Pro-root-unlock-v4.13.apk` (or build it yourself — see [docs/BUILD.md](docs/BUILD.md)).
+3. **Install this app**: install `prebuilt/iQOO11Pro-root-unlock-v4.14.apk` (or build it yourself — see [docs/BUILD.md](docs/BUILD.md)).
 
 > Note: Shizuku may not auto-start after a reboot; start it again as above. A data wipe also removes installed apps (Shizuku and this app), so reinstall them afterwards.
 
@@ -177,14 +178,14 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
 │       │   └── unlock_stage.sh     # unlock BL root stage (write devinfo only; wipe/reboot done by shell-domain controller)
 │       └── res/mipmap-*/ic_launcher.png
 └── prebuilt/
-    └── iQOO11Pro-root-unlock-v4.13.apk  # prebuilt signed APK
+    └── iQOO11Pro-root-unlock-v4.14.apk  # prebuilt signed APK (no re-lock option)
 ```
 
 ---
 
 ## 🔨 Build
 
-- Prebuilt APK: `prebuilt/iQOO11Pro-root-unlock-v4.13.apk` (versionName 4.13 / versionCode 17).
+- Prebuilt APK: `prebuilt/iQOO11Pro-root-unlock-v4.14.apk` (versionName 4.14 / versionCode 18).
 - Full build instructions (Android Studio / apktool CLI): see **[docs/BUILD.md](docs/BUILD.md)**.
 - **The signing key is NOT in this repository.** The prebuilt APK is signed with the repository owner's own key; use your own keystore when building and never commit keystore files or passwords.
 
@@ -215,6 +216,17 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
 - **UAR is marked NOT RECOMMENDED**: besides having the lowest success rate and hard dependency on the exact kernel build, obtaining temporary root with it makes the phone noticeably laggy, slows every screen-off → screen-on transition, and manually disabling 「USB 调试」 in Developer options immediately crashes/reboots the phone and loses temporary root. The app shows it with a light-red/red-outlined not-recommended card style and a red 【不推荐】 badge, and requires an extra confirmation dialog (green cancel / red "我以知晓并继续") before execution — research/backup use only.
 - After unlocking, the Bootloader is unlocked/orange, which may affect OTA updates and some banking/payment/DRM apps.
 - Check that the unlocked state survives system updates or factory resets before relying on it.
+- **v4.14 adds a "Re-lock BL" internal-build feature; it is NOT in release builds**: the release `prebuilt` APK is compiled with `INTERNAL_BUILD = false` and has **no** re-lock menu entry. Only a self-compiled build with `INTERNAL_BUILD = true` shows it. It requires an existing temporary root (never auto-acquired), writes `devinfo` back to `00 00`, wipes data and reboots.
+
+> ### ⚠️ Re-lock BL disclaimer (internal feature)
+>
+> Re-locking the Bootloader is a **high-risk experimental feature**, provided only in the open-source build and NOT shipped in the release APK. By using it you acknowledge and agree:
+>
+> 1. Re-locking changes `devinfo` from unlocked to locked and wipes all data (irreversible).
+> 2. If data is not fully wiped, the phone may show a "device corrupted / system damaged" screen — you must manually choose "清除全部数据" (wipe all data), **never** "修复系统" (repair system); the device may still fail to boot.
+> 3. After re-locking, Magisk and other unlock-dependent persistent root will stop working; OTA, fingerprint payment and DRM behavior may change.
+> 4. This feature has only been attempted on the specific model/OS version verified by this project; **other models/versions will very likely be bricked**.
+> 5. Any device damage, failure to boot, data loss, warranty voiding or other direct/indirect loss is **your sole responsibility; the developer accepts no liability**. The software is provided "as is", without any express or implied warranty.
 
 ---
 

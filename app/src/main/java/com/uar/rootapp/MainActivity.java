@@ -69,6 +69,10 @@ public class MainActivity extends Activity {
     private static final String PREF = "uar_state";
     private static final String SHIZUKU_PKG = "moe.shizuku.privileged.api";
     private static final int MENU_UNLOCK_BL = 1001;
+    private static final int MENU_RELOCK_BL = 1002;
+    /* 内测开关：源码编译默认 true（可见「回锁BL」）；对外发布版编译为 false（隐藏）。
+     * 回锁 BL 属于高风险实验功能，不随 release APK 分发。 */
+    private static final boolean INTERNAL_BUILD = true;
     private static final String ROOT_HINT_TEXT = "⚠ 提示：获取过程中手机可能会重启，重启即说明本次获取临时 root 失败（并非成功），请重新打开应用后再试。\n正常成功获取临时 root 不会导致重启。";
     private static final String ROOT_HINT_GPU = "⚠ 提示：获取过程中手机可能会重启，重启即说明本次获取临时 root 失败（并非成功），请重新打开应用后再试。\n该方案为 GPU 提权，脚本会自动重试；正常成功获取临时 root 不会导致重启。";
     private static final String ROOT_HINT_GHOST = "⚠ 提示：获取过程中手机可能会重启，重启即说明本次获取临时 root 失败（并非成功），请重新打开应用后再试。\n该方案为 GhostLock 内核提权，脚本会自动重试；正常成功获取临时 root 不会导致重启。";
@@ -296,17 +300,30 @@ public class MainActivity extends Activity {
     public boolean onCreateOptionsMenu(Menu menu) {
         MenuItem item = menu.add(Menu.NONE, MENU_UNLOCK_BL, Menu.NONE, "解锁BL");
         item.setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
+        if (INTERNAL_BUILD) {
+            MenuItem relock = menu.add(Menu.NONE, MENU_RELOCK_BL, Menu.NONE, "回锁BL（内测）");
+            relock.setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
+        }
         return true;
     }
 
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
-        if (item.getItemId() == MENU_UNLOCK_BL) {
+        int id = item.getItemId();
+        if (id == MENU_UNLOCK_BL) {
             if (unlockRunning || executing || precheckRunning) {
                 Toast.makeText(this, "正在执行中，请稍候", Toast.LENGTH_SHORT).show();
                 return true;
             }
             startUnlockPrecheck();
+            return true;
+        }
+        if (id == MENU_RELOCK_BL && INTERNAL_BUILD) {
+            if (unlockRunning || executing || precheckRunning) {
+                Toast.makeText(this, "正在执行中，请稍候", Toast.LENGTH_SHORT).show();
+                return true;
+            }
+            showRelockWarning();
             return true;
         }
         return super.onOptionsItemSelected(item);
@@ -1544,6 +1561,280 @@ public class MainActivity extends Activity {
         } catch (final Throwable t) {
             finishUnlockFail("解锁过程出错：" + t);
         }
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* 回锁 BL（仅内测 INTERNAL_BUILD 可见，高风险）                        */
+    /* ------------------------------------------------------------------ */
+
+    private void showRelockWarning() {
+        if (isFinishing()) {
+            return;
+        }
+        final Dialog d = new Dialog(this);
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        d.setCancelable(false);
+        d.setCanceledOnTouchOutside(false);
+        final Handler h = new Handler(Looper.getMainLooper());
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackground(roundRect(C_CARD, 20, 0, 0));
+        box.setPadding(dp(22), dp(22), dp(22), dp(18));
+
+        TextView title = new TextView(this);
+        title.setText("⚠ 回锁 BL · 内测高风险功能");
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setTextColor(C_RED_DARK);
+        box.addView(title);
+
+        TextView msg = new TextView(this);
+        msg.setText("本功能把 devinfo 从解锁态（01 01）写回原厂锁定态（00 00），随后清空全部数据并重启。\n\n"
+                + "• 仅在本内测版本提供；对外发布版不含此选项。\n"
+                + "• 回锁后若数据未清干净，开机可能出现「设备已损坏」提示，需在手机上手动选择「清除全部数据」（切勿选「修复系统」）。\n"
+                + "• 回锁后无法再直接使用 Magisk 持久 root，如需重新解锁请再次走解锁流程。\n"
+                + "• 操作不可逆，可能导致设备无法开机或数据永久丢失，请自行评估风险并自行承担全部后果。");
+        msg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        msg.setTextColor(0xFF374151);
+        msg.setLineSpacing(dp(3), 1f);
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        mlp.setMargins(0, dp(12), 0, 0);
+        box.addView(msg, mlp);
+
+        LinearLayout btnRow = new LinearLayout(this);
+        btnRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rlp.setMargins(0, dp(20), 0, 0);
+        box.addView(btnRow, rlp);
+
+        final Button cancel = new Button(this);
+        cancel.setText("取消");
+        cancel.setAllCaps(false);
+        cancel.setTextColor(Color.WHITE);
+        cancel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        cancel.setTypeface(Typeface.DEFAULT_BOLD);
+        cancel.setBackground(roundRect(C_GREEN_BTN, 12, 0, 0));
+        cancel.setMinWidth(0);
+        cancel.setMinimumWidth(0);
+        cancel.setMinHeight(0);
+        cancel.setMinimumHeight(0);
+        btnRow.addView(cancel, new LinearLayout.LayoutParams(0, dp(48), 1f));
+
+        final Button confirm = new Button(this);
+        confirm.setText("确认回锁 (2s)");
+        confirm.setAllCaps(false);
+        confirm.setTextColor(Color.WHITE);
+        confirm.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        confirm.setTypeface(Typeface.DEFAULT_BOLD);
+        confirm.setBackground(roundRect(C_RED, 12, 0, 0));
+        confirm.setEnabled(false);
+        confirm.setAlpha(0.45f);
+        confirm.setMinWidth(0);
+        confirm.setMinimumWidth(0);
+        confirm.setMinHeight(0);
+        confirm.setMinimumHeight(0);
+        LinearLayout.LayoutParams okp = new LinearLayout.LayoutParams(0, dp(48), 1f);
+        okp.setMargins(dp(10), 0, 0, 0);
+        btnRow.addView(confirm, okp);
+
+        final Runnable enableRunnable = new Runnable() {
+            @Override public void run() {
+                if (d.isShowing()) {
+                    confirm.setText("确认回锁");
+                    confirm.setEnabled(true);
+                    confirm.setAlpha(1f);
+                }
+            }
+        };
+        final Runnable oneSecondRunnable = new Runnable() {
+            @Override public void run() {
+                if (d.isShowing()) {
+                    confirm.setText("确认回锁 (1s)");
+                    h.postDelayed(enableRunnable, 1000);
+                }
+            }
+        };
+        d.setOnDismissListener(new DialogInterface.OnDismissListener() {
+            @Override public void onDismiss(DialogInterface dialog) {
+                h.removeCallbacks(enableRunnable);
+                h.removeCallbacks(oneSecondRunnable);
+            }
+        });
+        cancel.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                h.removeCallbacks(enableRunnable);
+                h.removeCallbacks(oneSecondRunnable);
+                d.dismiss();
+                Toast.makeText(MainActivity.this, "已取消回锁操作", Toast.LENGTH_SHORT).show();
+            }
+        });
+        confirm.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (!confirm.isEnabled()) {
+                    return;
+                }
+                h.removeCallbacks(enableRunnable);
+                h.removeCallbacks(oneSecondRunnable);
+                d.dismiss();
+                checkRelockRoot();
+            }
+        });
+
+        d.setContentView(box);
+        d.show();
+        Window w = d.getWindow();
+        if (w != null) {
+            int width = (int) (getResources().getDisplayMetrics().widthPixels * 0.92f);
+            w.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        h.postDelayed(oneSecondRunnable, 1000);
+    }
+
+    /* 回锁前置：必须先有临时 root（兼容 GhostLock/GPU/UAR 三种桥接，接口统一为 uar_rootme）。
+     * 无 root 时不自动获取，改为弹窗提示用户先获取临时 root。 */
+    private void checkRelockRoot() {
+        boolean connected = false;
+        try {
+            connected = Shizuku.pingBinder();
+        } catch (Throwable t) {
+        }
+        if (!connected) {
+            showInfoDialog("Shizuku 未连接", "请先启动 Shizuku 服务并确认顶部显示“已连接”，获取临时 root 后再执行回锁 BL。");
+            return;
+        }
+        boolean granted = false;
+        try {
+            granted = Shizuku.checkSelfPermission() == 0;
+        } catch (Throwable t) {
+        }
+        if (!granted) {
+            showInfoDialog("需要 Shizuku 授权", "请先在弹窗中点击“始终允许”授权 Shizuku，获取临时 root 后再执行回锁 BL。");
+            return;
+        }
+        final RootResult rr = queryRootShell();
+        if (rr.queried && rr.active) {
+            startRelockFlow();
+            return;
+        }
+        showInfoDialog("当前无临时 root 权限",
+                "回锁 BL 需要先获取临时 root（支持 GhostLock / GPU / UAR 三种方案，任意一种均可）。\n\n"
+                + "请先在首页点击“一键执行”获取临时 root，确认顶部显示“已有 root 权限”后，再进入菜单执行回锁 BL。\n\n"
+                + "本功能不会自动获取 root。");
+    }
+
+    private void startRelockFlow() {
+        boolean connected = false;
+        try {
+            connected = Shizuku.pingBinder();
+        } catch (Throwable t) {
+        }
+        if (!connected) {
+            showInfoDialog("Shizuku 未连接", "请先启动 Shizuku 服务并确认顶部显示“已连接”，再执行回锁 BL。");
+            return;
+        }
+        unlockRunning = true;
+        executing = true;
+        runMessage = "正在回锁 BL…";
+        showUnlockProgress("正在准备回锁（自动获取临时 root）…");
+        render();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                doRelock();
+            }
+        }).start();
+    }
+
+    private void doRelock() {
+        try {
+            boolean granted = false;
+            try {
+                granted = Shizuku.checkSelfPermission() == 0;
+            } catch (Throwable t) {
+            }
+            if (!granted) {
+                setUnlockProgress("需要 Shizuku 授权：请在弹窗中点击“始终允许”");
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        try { Shizuku.requestPermission(1); } catch (Throwable t) { }
+                    }
+                });
+                for (int i = 0; i < 240; i++) {
+                    Thread.sleep(500);
+                    boolean ok = false;
+                    try {
+                        ok = Shizuku.pingBinder() && Shizuku.checkSelfPermission() == 0;
+                    } catch (Throwable t) {
+                    }
+                    if (ok) { granted = true; break; }
+                }
+            }
+            if (!granted) {
+                finishUnlockFail("未获得 Shizuku 授权，已取消回锁。");
+                return;
+            }
+
+            setUnlockProgress("正在执行回锁流程（自动获取临时 root，请保持屏幕点亮）…");
+            final String libdir = getApplicationInfo().nativeLibraryDir;
+            final ShizukuRemoteProcess p = newProcess(new String[]{
+                    "/system/bin/sh", libdir + "/librelock_script.so", libdir, "/data/local/tmp", "200"});
+            final AtomicBoolean done = new AtomicBoolean(false);
+            Thread poller = new Thread(new Runnable() {
+                @Override public void run() {
+                    while (!done.get()) {
+                        try { Thread.sleep(2000); } catch (InterruptedException e) { break; }
+                        if (done.get()) break;
+                        String st = runShell("tail -n 1 /sdcard/UAR_RELOCK_STATUS.txt 2>/dev/null; echo; cat /data/local/tmp/uar_relock_result 2>/dev/null");
+                        String pretty = prettyRelockStatus(st);
+                        if (pretty != null) setUnlockProgress(pretty);
+                    }
+                }
+            });
+            poller.setDaemon(true);
+            poller.start();
+            final int code = p.waitFor();
+            done.set(true);
+            Thread.sleep(300);
+
+            String res = runShell("cat /data/local/tmp/uar_relock_result 2>/dev/null");
+            String r = res == null ? "" : res.trim();
+            if (r.contains("ALREADY_LOCKED")) {
+                finishUnlockFail("设备当前已是锁定态（devinfo 00 00），无需回锁，未修改任何分区。");
+                return;
+            }
+            if (r.contains("WRITTEN_OK") || r.contains("WIPING_DATA") || r.contains("WIPE_TRIGGERED")) {
+                setUnlockProgress("devinfo 已回写，正在清除数据并重启…");
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        Toast.makeText(MainActivity.this, "回锁成功，设备即将清除数据并重启", Toast.LENGTH_LONG).show();
+                    }
+                });
+                for (int i = 0; i < 10; i++) {
+                    Thread.sleep(2000);
+                    try {
+                        if (!Shizuku.pingBinder()) break;
+                    } catch (Throwable t) { break; }
+                }
+                try { runShell("/system/bin/reboot"); } catch (Throwable t) { }
+                return;
+            }
+            String detail = r.length() > 0 ? r : ("exit=" + code);
+            finishUnlockFail("回锁失败（" + detail + "），devinfo 未写回，可重试。");
+        } catch (final Throwable t) {
+            finishUnlockFail("回锁过程出错：" + t);
+        }
+    }
+
+    private String prettyRelockStatus(String st) {
+        if (st == null) return null;
+        if (st.contains("ROOT_ACTIVE")) return "已获取临时 root，正在写回 devinfo…";
+        if (st.contains("RUNNING")) return "正在获取临时 root（自动重试）…";
+        if (st.contains("WIPING_DATA")) return "devinfo 已回写，正在清除数据…";
+        if (st.contains("WIPE_TRIGGERED")) return "数据清除已触发，即将重启…";
+        if (st.contains("WRITTEN_OK")) return "devinfo 已回写，准备清除数据…";
+        return null;
     }
 
     /* ------------------------------------------------------------------ */
