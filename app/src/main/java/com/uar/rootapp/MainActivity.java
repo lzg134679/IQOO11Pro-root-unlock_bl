@@ -152,6 +152,7 @@ public class MainActivity extends Activity {
     private String selectedMethod = METHOD_GHOST;
 
     private Dialog unlockProgressDialog;
+    private TextView unlockProgressTitle;
     private TextView unlockProgressText;
 
     private final Runnable ticker = new Runnable() {
@@ -1000,6 +1001,8 @@ public class MainActivity extends Activity {
             return;
         }
         precheckRunning = true;
+        /* 立即给用户反馈：Shizuku 查询与 getprop 可能耗时 1~3 秒，先弹进度框避免“卡住”感 */
+        showUnlockProgressTitled("正在检查", "正在检查设备状态，请稍候…");
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -1016,30 +1019,36 @@ public class MainActivity extends Activity {
                     }
                 }
 
-                /* 1) Bootloader 锁状态：ro.boot.flash.locked / verifiedbootstate / vbmeta.device_state */
-                String lockedProp = "";
-                String vbs = "";
-                String devState = "";
-                if (connected && granted) {
+                /* 1) Bootloader 锁状态：优先本地 getprop（毫秒级，无需起 shell），读不到再走 Shizuku */
+                String lockedProp = getProp("ro.boot.flash.locked");
+                String vbs = getProp("ro.boot.verifiedbootstate");
+                String devState = getProp("ro.boot.vbmeta.device_state");
+                if ((lockedProp.length() == 0 || vbs.length() == 0 || devState.length() == 0)
+                        && connected && granted) {
                     String out = runShell("getprop ro.boot.flash.locked; getprop ro.boot.verifiedbootstate; getprop ro.boot.vbmeta.device_state");
                     if (out != null) {
                         String[] arr = out.split("\n");
-                        if (arr.length > 0) lockedProp = arr[0].trim();
-                        if (arr.length > 1) vbs = arr[1].trim();
-                        if (arr.length > 2) devState = arr[2].trim();
+                        if (arr.length > 0 && lockedProp.length() == 0) lockedProp = arr[0].trim();
+                        if (arr.length > 1 && vbs.length() == 0) vbs = arr[1].trim();
+                        if (arr.length > 2 && devState.length() == 0) devState = arr[2].trim();
                     }
                 }
-                if (lockedProp.length() == 0) lockedProp = getProp("ro.boot.flash.locked");
-                if (vbs.length() == 0) vbs = getProp("ro.boot.verifiedbootstate");
-                if (devState.length() == 0) devState = getProp("ro.boot.vbmeta.device_state");
                 final boolean blUnlocked = "0".equals(lockedProp)
                         || "orange".equalsIgnoreCase(vbs)
                         || "unlocked".equalsIgnoreCase(devState);
 
-                /* 2) 临时 root 状态：Shizuku 可用且已授权时实时查 rootme，否则用缓存+boot_id */
+                /* 2) 临时 root 状态：
+                 *   快路径：rootActive 已为 true（界面已显示“已有 root 权限”，且 boot_id 一致）→ 直接认为有 root，
+                 *           跳过耗时的 queryRootShell（需新起 shell 进程 + rootme 轮询）。
+                 *   慢路径：rootActive=false 时若 Shizuku 可用则实时查一次；否则用缓存+boot_id 判断。 */
                 boolean rootNow = false;
                 boolean gotLive = false;
-                if (connected && granted) {
+                if (rootActive) {
+                    rootNow = true;
+                    gotLive = true;
+                }
+                if (!gotLive && connected && granted) {
+                    setUnlockProgress("正在检查临时 root 状态…");
                     final RootResult rr = queryRootShell();
                     if (rr.queried) {
                         gotLive = true;
@@ -1070,6 +1079,7 @@ public class MainActivity extends Activity {
                     @Override
                     public void run() {
                         precheckRunning = false;
+                        dismissUnlockProgress();
                         if (blUnlocked) {
                             showInfoDialog("提示", "当前 Bootloader 已经解锁");
                         } else if (!fRoot) {
@@ -1284,6 +1294,15 @@ public class MainActivity extends Activity {
     }
 
     private void showUnlockProgress(String msg) {
+        showUnlockProgressInternal(null, msg);
+    }
+
+    /* 带标题的进度框（标题为 null 时保持当前标题不变） */
+    private void showUnlockProgressTitled(String titleText, String msg) {
+        showUnlockProgressInternal(titleText, msg);
+    }
+
+    private void showUnlockProgressInternal(String titleText, String msg) {
         if (isFinishing()) {
             return;
         }
@@ -1298,13 +1317,13 @@ public class MainActivity extends Activity {
             box.setBackground(roundRect(C_CARD, 20, 0, 0));
             box.setPadding(dp(24), dp(24), dp(24), dp(24));
 
-            TextView title = new TextView(this);
-            title.setText("正在解锁 BL");
-            title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
-            title.setTypeface(Typeface.DEFAULT_BOLD);
-            title.setTextColor(C_TITLE);
-            title.setGravity(Gravity.CENTER);
-            box.addView(title);
+            unlockProgressTitle = new TextView(this);
+            unlockProgressTitle.setText("正在解锁 BL");
+            unlockProgressTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+            unlockProgressTitle.setTypeface(Typeface.DEFAULT_BOLD);
+            unlockProgressTitle.setTextColor(C_TITLE);
+            unlockProgressTitle.setGravity(Gravity.CENTER);
+            box.addView(unlockProgressTitle);
 
             ProgressBar pb = new ProgressBar(this);
             pb.setIndeterminate(true);
@@ -1324,6 +1343,9 @@ public class MainActivity extends Activity {
 
             d.setContentView(box);
             unlockProgressDialog = d;
+        }
+        if (titleText != null && unlockProgressTitle != null) {
+            unlockProgressTitle.setText(titleText);
         }
         unlockProgressText.setText(msg);
         if (!unlockProgressDialog.isShowing()) {
@@ -1414,7 +1436,7 @@ public class MainActivity extends Activity {
         unlockRunning = true;
         executing = true;
         runMessage = "正在解锁 BL…";
-        showUnlockProgress("正在校验设备信息…");
+        showUnlockProgressTitled("正在解锁 BL", "正在校验设备信息…");
         render();
         new Thread(new Runnable() {
             @Override
@@ -1694,35 +1716,85 @@ public class MainActivity extends Activity {
     }
 
     /* 回锁前置：必须先有临时 root（兼容 GhostLock/GPU/UAR 三种桥接，接口统一为 uar_rootme）。
-     * 无 root 时不自动获取，改为弹窗提示用户先获取临时 root。 */
+     * 无 root 时不自动获取，改为弹窗提示用户先获取临时 root。
+     * 注意：queryRootShell() 需起 shell 进程，必须在后台线程执行，避免卡住 UI。 */
     private void checkRelockRoot() {
-        boolean connected = false;
-        try {
-            connected = Shizuku.pingBinder();
-        } catch (Throwable t) {
-        }
-        if (!connected) {
-            showInfoDialog("Shizuku 未连接", "请先启动 Shizuku 服务并确认顶部显示“已连接”，获取临时 root 后再执行回锁 BL。");
-            return;
-        }
-        boolean granted = false;
-        try {
-            granted = Shizuku.checkSelfPermission() == 0;
-        } catch (Throwable t) {
-        }
-        if (!granted) {
-            showInfoDialog("需要 Shizuku 授权", "请先在弹窗中点击“始终允许”授权 Shizuku，获取临时 root 后再执行回锁 BL。");
-            return;
-        }
-        final RootResult rr = queryRootShell();
-        if (rr.queried && rr.active) {
-            startRelockFlow();
-            return;
-        }
-        showInfoDialog("当前无临时 root 权限",
-                "回锁 BL 需要先获取临时 root（支持 GhostLock / GPU / UAR 三种方案，任意一种均可）。\n\n"
-                + "请先在首页点击“一键执行”获取临时 root，确认顶部显示“已有 root 权限”后，再进入菜单执行回锁 BL。\n\n"
-                + "本功能不会自动获取 root。");
+        /* 立即反馈，避免点击后无响应感 */
+        showUnlockProgressTitled("正在检查", "正在检查临时 root 状态，请稍候…");
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                boolean connected = false;
+                try {
+                    connected = Shizuku.pingBinder();
+                } catch (Throwable t) {
+                }
+                boolean granted = false;
+                if (connected) {
+                    try {
+                        granted = Shizuku.checkSelfPermission() == 0;
+                    } catch (Throwable t) {
+                    }
+                }
+                if (!connected || !granted) {
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            dismissUnlockProgress();
+                            boolean c2 = false;
+                            try { c2 = Shizuku.pingBinder(); } catch (Throwable t) { }
+                            if (!c2) {
+                                showInfoDialog("Shizuku 未连接", "请先启动 Shizuku 服务并确认顶部显示“已连接”，获取临时 root 后再执行回锁 BL。");
+                            } else {
+                                showInfoDialog("需要 Shizuku 授权", "请先在弹窗中点击“始终允许”授权 Shizuku，获取临时 root 后再执行回锁 BL。");
+                            }
+                        }
+                    });
+                    return;
+                }
+                boolean rootNow = false;
+                if (rootActive) {
+                    rootNow = true;
+                } else {
+                    final RootResult rr = queryRootShell();
+                    if (rr.queried) {
+                        rootNow = rr.active;
+                        runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                rootActive = rr.active;
+                                rootInfo = rr.info;
+                                saveRootState(rr.active, rr.info, rr.boot);
+                                if (!executing) {
+                                    render();
+                                }
+                            }
+                        });
+                    } else {
+                        SharedPreferences p = prefs();
+                        boolean cached = p.getBoolean("root_active", false);
+                        String cb = p.getString("root_boot", "");
+                        String cur = readBootId();
+                        rootNow = cached && (cur == null || cur.equals(cb));
+                    }
+                }
+                final boolean fRoot = rootNow;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        dismissUnlockProgress();
+                        if (fRoot) {
+                            startRelockFlow();
+                        } else {
+                            showInfoDialog("当前无临时 root 权限",
+                                    "回锁 BL 需要先获取临时 root（支持 GhostLock / GPU / UAR 三种方案，任意一种均可）。\n\n"
+                                    + "请先在首页点击“一键执行”获取临时 root，确认顶部显示“已有 root 权限”后，再进入菜单执行回锁 BL。\n\n"
+                                    + "本功能不会自动获取 root。");
+                        }
+                    }
+                });
+            }
+        }).start();
     }
 
     private void startRelockFlow() {
@@ -1738,7 +1810,7 @@ public class MainActivity extends Activity {
         unlockRunning = true;
         executing = true;
         runMessage = "正在回锁 BL…";
-        showUnlockProgress("正在准备回锁（自动获取临时 root）…");
+        showUnlockProgressTitled("正在回锁 BL", "正在准备回锁…");
         render();
         new Thread(new Runnable() {
             @Override public void run() {

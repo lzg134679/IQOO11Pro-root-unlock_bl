@@ -1,6 +1,6 @@
 # 构建说明 / Build Guide
 
-> 本仓库源码对应预编译版本 `prebuilt/iQOO11Pro-root-unlock-v4.14.apk`（versionName 4.14 / versionCode 18）。
+> 本仓库源码对应预编译版本 `prebuilt/iQOO11Pro-root-unlock-v4.15.apk`（versionName 4.15 / versionCode 19）。
 >
 > **回锁 BL 选项（内测）**：源码 `MainActivity.java` 中 `INTERNAL_BUILD = true` 时，菜单会显示「回锁BL（内测）」；对外发布的 `prebuilt` APK 由 `INTERNAL_BUILD = false` 编译，**不含该菜单项**。回锁功能需要自行下载源码、把 `INTERNAL_BUILD` 设为 `true` 编译才会出现。相关脚本：`assets/relock_script.sh` / `assets/relock_stage.sh`（打包为 `librelock_script.so` / `librelock_stage.so`）。
 > 欢迎使用下面任一方式重新构建；**请使用你自己的签名密钥，且不要把 keystore 或密码提交到仓库**。
@@ -65,18 +65,18 @@ java -jar apktool.jar d tiny.apk -o tiny_dec -f
 # 4) 打包并签名（请替换成你自己的 keystore / alias）
 java -jar apktool.jar b app_project -o unsigned.apk
 apksigner sign --ks my-release-key.jks --ks-key-alias mykey \
-      --out iQOO11Pro-root-unlock-v4.14.apk unsigned.apk
+      --out iQOO11Pro-root-unlock-v4.15.apk unsigned.apk
 # 或（本项目预编译包使用的旧式 v1 签名）：
 # jarsigner -keystore my.keystore -sigalg SHA256withRSA -digestalg SHA-256 \
 #           -signedjar signed.apk unsigned.apk mykey
 ```
 
-> 说明：`apktool.yml` 中 `versionInfo` 对应 `versionCode: '18'` / `versionName: '4.14'`；`AndroidManifest.xml` 中的 `versionCode/versionName` 需保持一致。
+> 说明：`apktool.yml` 中 `versionInfo` 对应 `versionCode: '19'` / `versionName: '4.15'`；`AndroidManifest.xml` 中的 `versionCode/versionName` 需保持一致。
 
 ## 验证安装包
 
 ```bash
-adb install -r prebuilt/iQOO11Pro-root-unlock-v4.14.apk
+adb install -r prebuilt/iQOO11Pro-root-unlock-v4.15.apk
 adb shell dumpsys package com.uar.rootapp | grep -E "versionName|versionCode"
 adb shell cmd package resolve-activity --brief com.uar.rootapp
 ```

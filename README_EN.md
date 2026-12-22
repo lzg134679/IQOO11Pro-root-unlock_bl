@@ -68,7 +68,7 @@ The 5 mandatory risk dialogs for Bootloader unlock (each requires a 2-second cou
 2. **Start the Shizuku service** (choose one):
    - **On-device (recommended, no PC)**: Settings → About phone → tap Build number 7 times to enable Developer options → Developer options → enable **Wireless debugging** → open Shizuku → **Start via wireless debugging** → pair with the 6-digit code from the Shizuku pairing notification → start the service. Grant notification permission to Shizuku.
    - **ADB**: connect via USB with USB debugging enabled and start Shizuku using the official ADB instructions.
-3. **Install this app**: install `prebuilt/iQOO11Pro-root-unlock-v4.14.apk` (or build it yourself — see [docs/BUILD.md](docs/BUILD.md)).
+3. **Install this app**: install `prebuilt/iQOO11Pro-root-unlock-v4.15.apk` (or build it yourself — see [docs/BUILD.md](docs/BUILD.md)).
 
 > Note: Shizuku may not auto-start after a reboot; start it again as above. A data wipe also removes installed apps (Shizuku and this app), so reinstall them afterwards.
 
@@ -178,14 +178,14 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
 │       │   └── unlock_stage.sh     # unlock BL root stage (write devinfo only; wipe/reboot done by shell-domain controller)
 │       └── res/mipmap-*/ic_launcher.png
 └── prebuilt/
-    └── iQOO11Pro-root-unlock-v4.14.apk  # prebuilt signed APK (no re-lock option)
+    └── iQOO11Pro-root-unlock-v4.15.apk  # prebuilt signed APK (no re-lock option)
 ```
 
 ---
 
 ## 🔨 Build
 
-- Prebuilt APK: `prebuilt/iQOO11Pro-root-unlock-v4.14.apk` (versionName 4.14 / versionCode 18).
+- Prebuilt APK: `prebuilt/iQOO11Pro-root-unlock-v4.15.apk` (versionName 4.15 / versionCode 19).
 - Full build instructions (Android Studio / apktool CLI): see **[docs/BUILD.md](docs/BUILD.md)**.
 - **The signing key is NOT in this repository.** The prebuilt APK is signed with the repository owner's own key; use your own keystore when building and never commit keystore files or passwords.
 
@@ -217,6 +217,7 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
 - After unlocking, the Bootloader is unlocked/orange, which may affect OTA updates and some banking/payment/DRM apps.
 - Check that the unlocked state survives system updates or factory resets before relying on it.
 - **v4.14 adds a "Re-lock BL" internal-build feature; it is NOT in release builds**: the release `prebuilt` APK is compiled with `INTERNAL_BUILD = false` and has **no** re-lock menu entry. Only a self-compiled build with `INTERNAL_BUILD = true` shows it. It requires an existing temporary root (never auto-acquired), writes `devinfo` back to `00 00`, wipes data and reboots.
+- **v4.15 improves tap-to-response UX for unlock/re-lock**: tapping 「解锁BL」/「回锁BL」 now immediately shows a "正在检查设备状态…" progress dialog instead of appearing frozen while Shizuku ping + getprop + root query run. Also: (1) Bootloader state is read via local `getprop` (milliseconds, no extra Shizuku shell); (2) when a valid same-boot root is already cached, the fast path pops the first risk dialog directly without re-querying rootme; the re-lock root check was also moved off the UI thread.
 
 > ### ⚠️ Re-lock BL disclaimer (internal feature)
 >

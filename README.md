@@ -68,7 +68,7 @@
 2. **启动 Shizuku 服务**（二选一）：
    - **手机端（推荐，无需电脑）**：设置 → 关于手机 → 连续点击版本号开启开发者选项 → 开发者选项 → 开启「无线调试」→ 打开 Shizuku → 选择「通过无线调试启动」→ 按提示完成配对码配对（通知栏中展开 Shizuku 配对通知输入 6 位配对码）→ 启动服务。建议授予 Shizuku 通知权限。
    - **ADB 方式**：USB 连接电脑并开启 USB 调试后，通过 Shizuku 官方文档中的 ADB 启动方式拉起服务。
-3. **安装本工具**：安装 `prebuilt/iQOO11Pro-root-unlock-v4.14.apk`（或自行编译，见 [docs/BUILD.md](docs/BUILD.md)）。
+3. **安装本工具**：安装 `prebuilt/iQOO11Pro-root-unlock-v4.15.apk`（或自行编译，见 [docs/BUILD.md](docs/BUILD.md)）。
 
 > 注：Android 重启后 Shizuku 服务可能不会自动运行，需要重新按上述步骤启动；清空数据后已安装的应用（含 Shizuku 与本工具）也会被清除，需要重新安装。
 
@@ -177,14 +177,14 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
 │       │   └── unlock_stage.sh     # 解锁 BL：root 阶段（仅写 devinfo；清数据由 shell 域总控脚本执行）
 │       └── res/mipmap-*/ic_launcher.png
 └── prebuilt/
-    └── iQOO11Pro-root-unlock-v4.14.apk  # 预编译签名安装包（不含回锁BL选项）
+    └── iQOO11Pro-root-unlock-v4.15.apk  # 预编译签名安装包（不含回锁BL选项）
 ```
 
 ---
 
 ## 🔨 构建
 
-- 预编译 APK：`prebuilt/iQOO11Pro-root-unlock-v4.14.apk`（versionName 4.14 / versionCode 18）。
+- 预编译 APK：`prebuilt/iQOO11Pro-root-unlock-v4.15.apk`（versionName 4.15 / versionCode 19）。
 - 完整构建方法（Android Studio / apktool 命令行）见 **[docs/BUILD.md](docs/BUILD.md)**。
 - **签名密钥不在仓库中**；预编译包使用仓库持有者的自用密钥签名，自行构建请使用你自己的 keystore，勿将 keystore/密码提交到仓库。
 
@@ -217,6 +217,7 @@ adb shell getprop ro.boot.vbmeta.device_state # unlocked
 - 解锁后 Bootloader 为解锁 / orange 状态，可能影响 OTA、部分银行/支付/DRM 应用。
 - 刷新/升级系统或恢复出厂设置前，请先确认解锁状态是否保留。
 - **v4.14 新增「回锁 BL」内测功能，发布版不含**：对外 `prebuilt` APK 由 `INTERNAL_BUILD = false` 编译，菜单中**没有**回锁选项；只有下载源码、将 `INTERNAL_BUILD` 设为 `true` 自行编译的版本才会显示。功能需先有临时 root（不自动获取），把 `devinfo` 写回 `00 00` 并清数据重启。
+- **v4.15 优化解锁/回锁点击后的响应体验**：点击「解锁BL」或「回锁BL」后立即弹出「正在检查设备状态…」进度框，不再出现点击后长时间无反应（此前需等 Shizuku ping + getprop + root 查询全部完成才弹出首个弹窗）。同时做了两项提速：① Bootloader 状态改用本地 `getprop` 读取（毫秒级，不再额外起 Shizuku shell）；② 已有 root 且同一次开机有效时走缓存快速路径，直接弹出首个风险弹窗（无需再次查询 rootme）；回锁的 root 检查也从主线程移到后台线程，避免卡 UI。
 
 > ### ⚠️ 回锁 BL 免责声明（内测功能）
 >
